@@ -118,7 +118,7 @@ export default function AulaTab() {
     setSalvando(true);
     setErro("");
     const { error } = await supabase.rpc("salvar_professores", {
-      p_segunda: semana,
+      p_segunda: semana ?? undefined,
       p_mudancas: Object.entries(alteracoes).map(([aula_id, professor_id]) => ({
         aula_id,
         professor_id,
