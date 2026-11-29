@@ -392,8 +392,8 @@ export default function AlunosTab() {
                         })
                       }
                       className={`border px-3 py-1 text-xs ${marcada
-                          ? "border-black bg-black text-white"
-                          : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                        ? "border-black bg-black text-white"
+                        : "border-neutral-300 text-neutral-600 hover:border-red-600"
                         }`}>
                       {m.nome}
                     </button>
@@ -430,8 +430,8 @@ export default function AlunosTab() {
           <button key={id} aria-pressed={consulta.filtro === id}
             onClick={() => setConsulta((c) => ({ ...c, filtro: id, pagina: 1 }))}
             className={`border px-3 py-1 text-xs ${consulta.filtro === id
-                ? "border-black bg-black text-white"
-                : "border-neutral-300 text-neutral-600 hover:border-red-600"
+              ? "border-black bg-black text-white"
+              : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>
@@ -447,7 +447,7 @@ export default function AlunosTab() {
           <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-200 py-3 sm:flex-nowrap">
             <div className={`w-full min-w-0 border-l-2 pl-3 sm:w-auto sm:flex-1 ${a.ativo ? "border-red-600" : "border-neutral-300 text-neutral-400"
               }`}>
-              <p className="break-words text-sm font-medium sm:truncate">
+              <p className="wrap-break-word text-sm font-medium sm:truncate">
                 {a.nome}
                 {a.inadimplente && (
                   <span className="ml-2 bg-red-600 px-1.5 py-0.5 text-[10px] uppercase text-white">
@@ -458,7 +458,7 @@ export default function AlunosTab() {
               <p className="text-xs text-neutral-500">
                 {a.modalidades.map((m) => m.nome).join(" · ") || "Sem modalidade"}
               </p>
-              <p className="break-words text-xs text-neutral-500 sm:truncate">
+              <p className="wrap-break-word text-xs text-neutral-500 sm:truncate">
                 {a.telefone ? formatarTelefone(a.telefone) : (
                   <span className="text-red-600">Sem telefone</span>
                 )}

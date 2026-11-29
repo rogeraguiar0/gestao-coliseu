@@ -131,7 +131,7 @@ function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs uppercase text-neutral-500">{rotulo}</dt>
-      <dd className="break-words text-sm">{children}</dd>
+      <dd className="wrap-break-word text-sm">{children}</dd>
     </div>
   );
 }
@@ -308,7 +308,7 @@ export default function PagamentosTab() {
         <header className="flex items-start justify-between gap-4 border-b border-black pb-3">
           <div className="min-w-0">
             <p className="text-xs uppercase text-neutral-500">Receber pagamento</p>
-            <h3 className="break-words text-xl font-semibold">{aluno.nome}</h3>
+            <h3 className="wrap-break-word text-xl font-semibold">{aluno.nome}</h3>
           </div>
           <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}
             className="px-2 text-2xl leading-none hover:text-red-600">
@@ -531,7 +531,7 @@ export default function PagamentosTab() {
             <p className="text-xs uppercase text-neutral-500">
               Pagamento{item.estornado ? " estornado" : ""}
             </p>
-            <h3 className="break-words text-xl font-semibold">{item.aluno}</h3>
+            <h3 className="wrap-break-word text-xl font-semibold">{item.aluno}</h3>
           </div>
           <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}
             className="px-2 text-2xl leading-none hover:text-red-600">
@@ -629,8 +629,8 @@ export default function PagamentosTab() {
           <button key={id} aria-pressed={consulta.visao === id}
             onClick={() => setConsulta((c) => ({ ...c, visao: id, pagina: 1 }))}
             className={`border px-3 py-1 text-xs ${consulta.visao === id
-                ? "border-black bg-black text-white"
-                : "border-neutral-300 text-neutral-600 hover:border-red-600"
+              ? "border-black bg-black text-white"
+              : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>
@@ -653,7 +653,7 @@ export default function PagamentosTab() {
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 py-3 sm:flex-nowrap">
               <div className={`w-full min-w-0 border-l-2 pl-3 sm:w-auto sm:flex-1 ${pendente ? "border-red-600" : "border-black"
                 }`}>
-                <p className="break-words text-sm font-medium sm:truncate">{a.nome}</p>
+                <p className="wrap-break-word text-sm font-medium sm:truncate">{a.nome}</p>
                 <p className="truncate text-xs text-neutral-500">
                   {aberto?.plano ?? a.plano?.nome ?? "Sem plano"}
                 </p>
