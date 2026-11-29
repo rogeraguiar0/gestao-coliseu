@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 
 type Item = { id: string; nome: string };
 type Aluno = {
@@ -24,8 +24,13 @@ type Painel = {
   por_pagina: number;
   alunos: Aluno[];
 };
-type Plano = Item & { qtd_modalidades: number | null; ativo: boolean };
-type Opcoes = { planos: Plano[]; modalidades: (Item & { ativo: boolean })[] };
+type Plano = Item & {
+  inclui_funcional: boolean; qtd_artes: number | null; ativo: boolean;
+};
+type Opcoes = {
+  planos: Plano[];
+  modalidades: (Item & { ativo: boolean; grupo: string })[];
+};
 type Formulario = {
   id: string | null;
   nome: string;
@@ -91,7 +96,7 @@ function mensagem(m: string) {
   return m;
 }
 
-export default function Alunos() {
+export default function AlunosTab() {
   const [busca, setBusca] = useState("");
   const [consulta, setConsulta] = useState({ busca: "", filtro: "ativos", pagina: 1 });
   const [versao, setVersao] = useState(0);
@@ -141,8 +146,8 @@ export default function Alunos() {
     setForm(dados);
     // planos e modalidades só são buscados quando o formulário abre
     const [p, m] = await Promise.all([
-      supabase.from("planos").select("id, nome, qtd_modalidades, ativo").order("nome"),
-      supabase.from("modalidades").select("id, nome, ativo").order("nome"),
+      supabase.from("planos").select("id, nome, inclui_funcional, qtd_artes, ativo").order("nome"),
+      supabase.from("modalidades").select("id, nome, ativo, grupo").order("nome"),
     ]);
     const falha = p.error ?? m.error;
     if (falha) return setErro(falha.message);
@@ -154,7 +159,7 @@ export default function Alunos() {
       id: a.id,
       nome: a.nome,
       data_nascimento: a.data_nascimento,
-      cpf: "",
+      cpf: "", // vazio mantém o CPF atual
       telefone: formatarTelefone(a.telefone ?? ""),
       responsavel_nome: a.responsavel_nome ?? "",
       plano_id: a.plano_id ?? "",
@@ -184,7 +189,7 @@ export default function Alunos() {
       p_data_nascimento: form.data_nascimento,
       p_cpf: form.cpf,
       p_telefone: form.telefone,
-      p_responsavel_nome: menor ? form.responsavel_nome : null,
+      p_responsavel_nome: menor ? form.responsavel_nome : undefined,
       p_modalidades: form.modalidades,
       p_plano_id: form.plano_id,
       p_forma_pagamento: form.forma_pagamento,
@@ -235,14 +240,23 @@ export default function Alunos() {
   const maiorTurma = Math.max(1, ...painel.modalidades.map((m) => m.total));
   const plano = opcoes?.planos.find((p) => p.id === form?.plano_id);
   const menorNoFormulario = !!form && ehMenor(form.data_nascimento);
-  const excedeu =
-    !!form && !!plano?.qtd_modalidades && form.modalidades.length > plano.qtd_modalidades;
+  const escolhidas =
+    opcoes?.modalidades.filter((m) => form?.modalidades.includes(m.id)) ?? [];
+  const artes = escolhidas.filter((m) => m.grupo === "arte_marcial").length;
+  // vazio quando as modalidades cabem no plano
+  const incompativel = !plano
+    ? ""
+    : !plano.inclui_funcional && escolhidas.some((m) => m.grupo === "funcional")
+      ? "Este plano não inclui Funcional."
+      : plano.qtd_artes !== null && artes > plano.qtd_artes
+        ? `Este plano permite ${plano.qtd_artes} arte(s) marcial(is).`
+        : "";
 
   return (
-    <section className="w-full">
+    <section className="w-full min-w-0">
       <header className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Nossos alunos</h2>
+          <h2 className="text-xl font-semibold">Alunos</h2>
           <div className="mt-2 h-0.5 w-8 bg-red-600" />
         </div>
         <button disabled={ocupado} onClick={() => abrir(NOVO)}
@@ -261,7 +275,7 @@ export default function Alunos() {
         ].map(([rotulo, valor]) => (
           <div key={rotulo} className="border border-t-2 border-neutral-200 border-t-black p-3">
             <dt className="text-xs uppercase text-neutral-500">{rotulo}</dt>
-            <dd className={`mt-1 text-2xl font-semibold ${rotulo === "Inadimplentes" && resumo.inadimplentes > 0 ? "text-red-600" : ""
+            <dd className={`mt-1 text-lg font-semibold sm:text-2xl ${rotulo === "Inadimplentes" && resumo.inadimplentes > 0 ? "text-red-600" : ""
               }`}>
               {valor}
             </dd>
@@ -298,7 +312,7 @@ export default function Alunos() {
               onChange={(e) => setForm({ ...form, nome: e.target.value })} />
           </label>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="text-xs font-medium uppercase">
               CPF
               <input required={!form.id} inputMode="numeric" value={form.cpf} className={CAMPO}
@@ -378,18 +392,16 @@ export default function Alunos() {
                         })
                       }
                       className={`border px-3 py-1 text-xs ${marcada
-                        ? "border-black bg-black text-white"
-                        : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                          ? "border-black bg-black text-white"
+                          : "border-neutral-300 text-neutral-600 hover:border-red-600"
                         }`}>
                       {m.nome}
                     </button>
                   );
                 })}
             </div>
-            {excedeu && (
-              <p className="mt-2 text-xs text-red-600">
-                Este plano permite {plano!.qtd_modalidades} modalidade(s).
-              </p>
+            {incompativel && (
+              <p className="mt-2 text-xs text-red-600">{incompativel}</p>
             )}
           </fieldset>
 
@@ -404,7 +416,7 @@ export default function Alunos() {
               onClick={() => { setForm(null); setErro(""); }}>
               Cancelar
             </button>
-            <button disabled={ocupado || !opcoes || excedeu}
+            <button disabled={ocupado || !opcoes || !!incompativel}
               className="bg-black px-4 py-2 text-sm text-white disabled:opacity-50">
               {ocupado ? "Salvando..." : "Salvar"}
             </button>
@@ -418,24 +430,24 @@ export default function Alunos() {
           <button key={id} aria-pressed={consulta.filtro === id}
             onClick={() => setConsulta((c) => ({ ...c, filtro: id, pagina: 1 }))}
             className={`border px-3 py-1 text-xs ${consulta.filtro === id
-              ? "border-black bg-black text-white"
-              : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                ? "border-black bg-black text-white"
+                : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>
         ))}
         <input type="search" aria-label="Buscar aluno" placeholder="Nome ou CPF completo"
           value={busca} onChange={(e) => setBusca(e.target.value)}
-          className="ml-auto w-56 border border-neutral-300 px-3 py-1 text-sm outline-none focus:border-black" />
+          className="w-full border border-neutral-300 px-3 py-1 text-sm sm:ml-auto sm:w-56 outline-none focus:border-black" />
       </div>
 
       <ul aria-busy={atualizando}
         className={`border-t border-black ${atualizando ? "opacity-50" : ""}`}>
         {painel.alunos.map((a) => (
-          <li key={a.id} className="flex items-center gap-4 border-b border-neutral-200 py-3">
-            <div className={`min-w-0 flex-1 border-l-2 pl-3 ${a.ativo ? "border-red-600" : "border-neutral-300 text-neutral-400"
+          <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-200 py-3 sm:flex-nowrap">
+            <div className={`w-full min-w-0 border-l-2 pl-3 sm:w-auto sm:flex-1 ${a.ativo ? "border-red-600" : "border-neutral-300 text-neutral-400"
               }`}>
-              <p className="truncate text-sm font-medium">
+              <p className="break-words text-sm font-medium sm:truncate">
                 {a.nome}
                 {a.inadimplente && (
                   <span className="ml-2 bg-red-600 px-1.5 py-0.5 text-[10px] uppercase text-white">
@@ -446,7 +458,7 @@ export default function Alunos() {
               <p className="text-xs text-neutral-500">
                 {a.modalidades.map((m) => m.nome).join(" · ") || "Sem modalidade"}
               </p>
-              <p className="truncate text-xs text-neutral-500">
+              <p className="break-words text-xs text-neutral-500 sm:truncate">
                 {a.telefone ? formatarTelefone(a.telefone) : (
                   <span className="text-red-600">Sem telefone</span>
                 )}
@@ -460,11 +472,11 @@ export default function Alunos() {
                 {a.plano ?? "Sem plano"} · {PAGAMENTOS[a.forma_pagamento]}
               </p>
             </div>
-            <button disabled={ocupado} className="text-sm hover:underline"
+            <button disabled={ocupado} className="py-2 pl-3.5 text-sm hover:underline sm:py-0 sm:pl-0"
               onClick={() => editar(a)}>
               Editar
             </button>
-            <button disabled={ocupado} className="w-20 text-right text-sm text-red-600 hover:underline"
+            <button disabled={ocupado} className="py-2 text-sm text-red-600 hover:underline sm:w-20 sm:py-0 sm:text-right"
               onClick={() => alternarAtivo(a)}>
               {a.ativo ? "Desativar" : "Reativar"}
             </button>

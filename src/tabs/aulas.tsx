@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 
 type Aula = {
   id: string;
@@ -89,6 +89,8 @@ export default function AulaTab() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState(""); // id da modalidade; vazio = todas
+  // no celular aparece um dia por vez; começa em hoje (domingo mostra segunda)
+  const [diaCelular, setDiaCelular] = useState(() => new Date().getDay() || 1);
 
   const total = Object.keys(alteracoes).length;
   const editando = total > 0;
@@ -116,7 +118,7 @@ export default function AulaTab() {
     setSalvando(true);
     setErro("");
     const { error } = await supabase.rpc("salvar_professores", {
-      p_segunda: semana ?? undefined,
+      p_segunda: semana,
       p_mudancas: Object.entries(alteracoes).map(([aula_id, professor_id]) => ({
         aula_id,
         professor_id,
@@ -237,15 +239,26 @@ export default function AulaTab() {
       (a, b) => a[1].localeCompare(b[1])
     )
     : [];
+  // dias com alteração ainda não salva (marcados no seletor do celular)
+  const diasAlterados = new Set(
+    pronto
+      ? dados.aulas.filter((a) => a.id in alteracoes).map((a) => a.dia_semana)
+      : []
+  );
+  const temAulaNoDia = (horario?: string) =>
+    visiveis.some(
+      (a) => a.dia_semana === diaCelular && (!horario || a.horario === horario)
+    );
+  const outroDia = (i: number) => (i + 1 === diaCelular ? "" : "max-md:hidden");
   const botaoAba = (ativa: boolean) =>
-    `border-b-2 pb-1 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${ativa ? "border-red-600 font-semibold" : "border-transparent text-neutral-500"
+    `whitespace-nowrap border-b-2 pb-1 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${ativa ? "border-red-600 font-semibold" : "border-transparent text-neutral-500"
     }`;
 
   return (
-    <section className="w-full">
+    <section className="w-full min-w-0">
       <header className="mb-6">
-        <h2 className="text-xl font-semibold">Rotina</h2>
-        <nav className="mt-3 flex items-center gap-5">
+        <h2 className="text-xl font-semibold">Aulas</h2>
+        <nav className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
           <button className={botaoAba(!semana)} disabled={editando}
             onClick={() => setSemana(null)}>
             Grade padrão
@@ -255,15 +268,15 @@ export default function AulaTab() {
             Semana
           </button>
           {semana && (
-            <div className="ml-auto flex items-center gap-3 text-sm">
+            <div className="flex w-full items-center justify-between gap-3 text-sm sm:ml-auto sm:w-auto">
               <button aria-label="Semana anterior" disabled={editando}
-                className="px-2 disabled:opacity-30"
+                className="px-3 py-1 disabled:opacity-30"
                 onClick={() => setSemana(somarDias(semana, -7))}>
                 ‹
               </button>
               <span>{diaMes(semana)} a {diaMes(somarDias(semana, 5))}</span>
               <button aria-label="Próxima semana" disabled={editando}
-                className="px-2 disabled:opacity-30"
+                className="px-3 py-1 disabled:opacity-30"
                 onClick={() => setSemana(somarDias(semana, 7))}>
                 ›
               </button>
@@ -301,12 +314,39 @@ export default function AulaTab() {
         !erro && <p className="text-sm text-neutral-500">Carregando aulas...</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-190 table-fixed border-collapse text-left">
+          {/* Celular: escolha do dia */}
+          <div role="group" aria-label="Escolher o dia" className="mb-3 grid grid-cols-6 gap-1 md:hidden">
+            {DIAS.map((dia, i) => (
+              <button
+                key={dia}
+                type="button"
+                aria-label={diasAlterados.has(i + 1) ? `${dia}, com alterações` : dia}
+                aria-pressed={diaCelular === i + 1}
+                onClick={() => setDiaCelular(i + 1)}
+                className={`relative border py-2 text-xs ${diaCelular === i + 1
+                  ? "border-black bg-black text-white"
+                  : "border-neutral-300 text-neutral-600"
+                  }`}
+              >
+                {dia.slice(0, 3)}
+                {semana && (
+                  <span className="block text-[10px] opacity-70">
+                    {diaMes(somarDias(semana, i))}
+                  </span>
+                )}
+                {diasAlterados.has(i + 1) && (
+                  <span className="absolute right-1 top-1 size-1.5 rounded-full bg-red-600" />
+                )}
+              </button>
+            ))}
+          </div>
+
+          <table className="w-full table-fixed border-collapse text-left md:min-w-190">
             <thead>
               <tr className="border-b border-black">
                 <th className="w-16 py-2 text-xs font-medium uppercase">Hora</th>
                 {DIAS.map((dia, i) => (
-                  <th key={dia} className="px-1 py-2 text-xs font-medium uppercase">
+                  <th key={dia} className={`px-1 py-2 text-xs font-medium uppercase ${outroDia(i)}`}>
                     {dia}
                     {semana && (
                       <span className="block font-normal text-neutral-400">
@@ -319,10 +359,11 @@ export default function AulaTab() {
             </thead>
             <tbody>
               {horarios.map((horario) => (
-                <tr key={horario} className="border-b border-neutral-200 align-top">
+                <tr key={horario} className={`border-b border-neutral-200 align-top ${temAulaNoDia(horario) ? "" : "max-md:hidden"
+                  }`}>
                   <th className="py-3 text-sm font-semibold">{horario.slice(0, 5)}</th>
                   {DIAS.map((dia, i) => (
-                    <td key={dia} className="space-y-3 px-1 py-2">
+                    <td key={dia} className={`space-y-3 px-1 py-2 ${outroDia(i)}`}>
                       {visiveis
                         .filter((a) => a.horario === horario && a.dia_semana === i + 1)
                         .map((a) => (
@@ -341,12 +382,15 @@ export default function AulaTab() {
               ))}
             </tbody>
           </table>
+          {!temAulaNoDia() && (
+            <p className="py-4 text-sm text-neutral-500 md:hidden">Sem aulas neste dia.</p>
+          )}
         </div>
       )}
 
       {editando && (
-        <div className="sticky bottom-4 mt-4 flex items-center gap-3 border border-black bg-white p-3 shadow-lg">
-          <p className="text-sm">
+        <div className="sticky bottom-4 mt-4 flex flex-wrap items-center gap-3 border border-black bg-white p-3 shadow-lg">
+          <p className="w-full text-sm sm:w-auto">
             <strong className="text-red-600">Modo de edição</strong> · {total}{" "}
             {total === 1 ? "alteração" : "alterações"}
             {semana ? " nesta semana" : " na grade padrão"}

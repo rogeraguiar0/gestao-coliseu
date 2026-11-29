@@ -4,7 +4,8 @@ import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu clie
 type Plano = {
   id: string;
   nome: string;
-  qtd_modalidades: number | null; // null = Livre
+  inclui_funcional: boolean;
+  qtd_artes: number | null; // 0 = nenhuma | null = todas
   duracao_meses: number;
   valor_credito: number;
   valor_a_vista: number;
@@ -16,7 +17,8 @@ type Plano = {
 type Formulario = {
   id: string | null;
   nome: string;
-  qtd: string; // "" = Livre
+  funcional: boolean;
+  artes: string; // "todas" ou a quantidade
   duracao: string;
   credito: string;
   vista: string;
@@ -24,7 +26,7 @@ type Formulario = {
 };
 
 const NOVO: Formulario = {
-  id: null, nome: "", qtd: "1", duracao: "1", credito: "", vista: "", ativo: true,
+  id: null, nome: "", funcional: false, artes: "1", duracao: "1", credito: "", vista: "", ativo: true,
 };
 const PERIODOS: Record<number, string> = {
   1: "Mensal", 3: "Trimestral", 6: "Semestral", 12: "Anual",
@@ -35,9 +37,23 @@ const CAMPO =
 const reais = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+const artesTexto = (n: number) => `${n} ${n === 1 ? "arte marcial" : "artes marciais"}`;
+
+// o que o plano inclui
+function composicao(p: Plano) {
+  if (p.inclui_funcional) {
+    if (p.qtd_artes === null) return "Livre · todas as modalidades";
+    return p.qtd_artes === 0 ? "Funcional" : `Funcional + ${artesTexto(p.qtd_artes)}`;
+  }
+  return p.qtd_artes === null ? "Todas as artes marciais" : artesTexto(p.qtd_artes);
+}
+const ordem = (p: Plano) => (p.qtd_artes ?? 99) * 2 + (p.inclui_funcional ? 1 : 0);
+
 function mensagem(m: string) {
   if (m.includes("planos_ativo_unico"))
-    return "Já existe um plano ativo com essa quantidade de modalidades e período.";
+    return "Já existe um plano ativo com essa composição e período.";
+  if (m.includes("planos_composicao"))
+    return "Inclua o Funcional ou ao menos uma arte marcial.";
   if (m.includes("planos_check"))
     return "O valor à vista não pode ser maior que o do crédito.";
   return m;
@@ -55,10 +71,9 @@ export default function PlanosTab() {
     const { data, error } = await supabase
       .from("planos")
       .select(
-        "id, nome, qtd_modalidades, duracao_meses, valor_credito, valor_a_vista, mensal_credito, ativo"
+        "id, nome, inclui_funcional, qtd_artes, duracao_meses, valor_credito, valor_a_vista, mensal_credito, ativo"
       )
       .order("ativo", { ascending: false })
-      .order("qtd_modalidades", { nullsFirst: false })
       .order("duracao_meses");
 
     if (error) setErro(error.message);
@@ -80,7 +95,8 @@ export default function PlanosTab() {
     abrir({
       id: p.id,
       nome: p.nome,
-      qtd: p.qtd_modalidades?.toString() ?? "",
+      funcional: p.inclui_funcional,
+      artes: p.qtd_artes?.toString() ?? "todas",
       duracao: String(p.duracao_meses),
       credito: String(p.valor_credito),
       vista: String(p.valor_a_vista),
@@ -92,13 +108,16 @@ export default function PlanosTab() {
     if (!form) return;
     if (Number(form.vista) > Number(form.credito))
       return setErro("O valor à vista não pode ser maior que o do crédito.");
+    if (!form.funcional && form.artes === "0")
+      return setErro("Inclua o Funcional ou ao menos uma arte marcial.");
 
     setOcupado(true);
     setErro("");
     const { error } = await supabase.rpc("salvar_plano", {
       p_id: form.id ?? undefined,
       p_nome: form.nome,
-      p_qtd_modalidades: form.qtd ? Number(form.qtd) : 0,
+      p_inclui_funcional: form.funcional,
+      p_qtd_artes: form.artes === "todas" ? undefined : Number(form.artes),
       p_duracao_meses: Number(form.duracao),
       p_valor_credito: Number(form.credito),
       p_valor_a_vista: Number(form.vista),
@@ -140,25 +159,18 @@ export default function PlanosTab() {
     setOcupado(false);
   }
 
-  // um grupo por quantidade de modalidades, com o Livre (null) no fim
-  const grupos = [...new Set(planos.map((p) => p.qtd_modalidades))].sort(
-    (a, b) => (a ?? Infinity) - (b ?? Infinity)
-  );
-
-  const titulo = (qtd: number | null) =>
-    qtd === null
-      ? "Livre · todas as modalidades"
-      : `${qtd} ${qtd === 1 ? "modalidade" : "modalidades"}`;
+  // um grupo por composição: Funcional primeiro, Livre no fim
+  const grupos = [...new Set([...planos].sort((a, b) => ordem(a) - ordem(b)).map(composicao))];
 
   if (carregando) {
-    return <p className="p-6 text-sm text-neutral-500">Carregando planos...</p>;
+    return <p className="text-sm text-neutral-500">Carregando planos...</p>;
   }
 
   return (
     <section className="w-full">
       <header className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Planos e valores</h2>
+          <h2 className="text-xl font-semibold">Planos</h2>
           <div className="mt-2 h-0.5 w-8 bg-red-600" />
         </div>
         <button disabled={ocupado} onClick={() => abrir(NOVO)}
@@ -189,16 +201,23 @@ export default function PlanosTab() {
               onChange={(e) => setForm({ ...form, nome: e.target.value })} />
           </label>
 
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.funcional} className="accent-red-600"
+              onChange={(e) => setForm({ ...form, funcional: e.target.checked })} />
+            Inclui Funcional
+          </label>
+
           <div className="grid grid-cols-2 gap-4">
             <label className="text-xs font-medium uppercase">
-              Modalidades
-              <select value={form.qtd} className={CAMPO}
-                onChange={(e) => setForm({ ...form, qtd: e.target.value })}>
-                {[1, 2, 3, 4, 5].map((n) => (
+              Artes marciais
+              <select value={form.artes} className={CAMPO}
+                onChange={(e) => setForm({ ...form, artes: e.target.value })}>
+                <option value="0">Nenhuma</option>
+                {[1, 2, 3, 4].map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
-                {Number(form.qtd) > 5 && <option value={form.qtd}>{form.qtd}</option>}
-                <option value="">Livre (todas)</option>
+                {Number(form.artes) > 4 && <option value={form.artes}>{form.artes}</option>}
+                <option value="todas">Todas</option>
               </select>
             </label>
 
@@ -257,14 +276,14 @@ export default function PlanosTab() {
         <p className="text-sm text-neutral-500">Nenhum plano cadastrado.</p>
       ) : (
         <div className="space-y-8">
-          {grupos.map((qtd) => (
-            <div key={qtd ?? "livre"}>
+          {grupos.map((grupo) => (
+            <div key={grupo}>
               <h3 className="mb-3 border-b border-black pb-2 text-xs font-medium uppercase">
-                {titulo(qtd)}
+                {grupo}
               </h3>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
                 {planos
-                  .filter((p) => p.qtd_modalidades === qtd)
+                  .filter((p) => composicao(p) === grupo)
                   .map((p) => (
                     <li key={p.id}
                       className={`flex flex-col border border-t-2 p-4 ${p.ativo

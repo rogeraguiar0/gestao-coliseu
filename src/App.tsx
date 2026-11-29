@@ -5,12 +5,16 @@ import Alunos from "./tabs/alunos"
 import Professores from "./tabs/professores"
 import Aulas from "./tabs/aulas"
 import Planos from "./tabs/planos"
+import Ocorrencias from "./tabs/ocorrencias"
+import Pagamentos from "./tabs/pagamentos"
 
 function App() {
   const [tab, setTab] = useState("Dashboard")
 
   const tabContent: Record<string, React.JSX.Element> = {
     Dashboard: <Dashboard />,
+    Pagamentos: <Pagamentos />,
+    Ocorrencias: <Ocorrencias />,
     Alunos: <Alunos />,
     Professores: <Professores />,
     Aulas: <Aulas />,
@@ -18,10 +22,10 @@ function App() {
   }
 
   return (
-    <div className="flex">
+    <div className="flex min-h-screen flex-col md:flex-row">
       <Aside tab={tab} setTab={setTab} />
 
-      <main className="w-full p-4">
+      <main className="min-w-0 flex-1 p-4">
         {tabContent[tab]}
       </main>
     </div>

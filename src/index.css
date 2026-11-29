@@ -3,3 +3,16 @@
 button {
   cursor: pointer;
 }
+
+@media (max-width: 767px) {
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
