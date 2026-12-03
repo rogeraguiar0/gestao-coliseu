@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu clie
 type Produto = { id: string; nome: string; preco: number; ativo: boolean; vendidos: number };
 type ItemVenda = { nome: string; quantidade: number; preco_unitario: number };
 type Venda = {
-  id: string; data: string; comprador: string | null; aluno: boolean; forma: string;
+  id: string; data: string; comprador: string | null; aluno: boolean; professor: boolean; forma: string;
   total: number; observacao: string | null; estornada: boolean;
   estorno_motivo: string | null; itens: ItemVenda[];
 };
@@ -14,7 +14,7 @@ type Historico = {
   resumo: { vendido_mes: number; vendas_mes: number };
   total: number; por_pagina: number; vendas: Venda[];
 };
-type AlunoBusca = { id: string; nome: string; telefone: string | null };
+type PessoaBusca = { id: string; nome: string; telefone: string | null; tipo: "aluno" | "professor" };
 type Vista = "nova" | "historico" | "produtos";
 
 const VISTAS: [Vista, string][] = [
@@ -66,31 +66,33 @@ function Erro({ texto }: { texto: string }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Escolher um aluno comprador                                         */
+/* Escolher um aluno ou professor comprador                            */
 /* ------------------------------------------------------------------ */
-function SeletorAluno(props: {
-  escolhido: AlunoBusca | null; aoEscolher: (a: AlunoBusca | null) => void;
+function SeletorPessoa(props: {
+  tipo: "aluno" | "professor";
+  escolhido: PessoaBusca | null; aoEscolher: (a: PessoaBusca | null) => void;
 }) {
+  const rotulo = props.tipo === "professor" ? "professor" : "aluno";
   const [busca, setBusca] = useState("");
-  const [resultado, setResultado] = useState<AlunoBusca[]>([]);
+  const [resultado, setResultado] = useState<PessoaBusca[]>([]);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
     if (props.escolhido) return;
     let ignorar = false;
     const espera = setTimeout(() => {
-      supabase.rpc("buscar_alunos", { p_busca: busca }).then(({ data, error }) => {
+      supabase.rpc("buscar_pessoas", { p_busca: busca, p_tipo: props.tipo }).then(({ data, error }) => {
         if (ignorar) return;
         if (error) return setErro(error.message);
         setErro("");
-        setResultado(data as unknown as AlunoBusca[]);
+        setResultado(data as unknown as PessoaBusca[]);
       });
     }, 250);
     return () => {
       ignorar = true;
       clearTimeout(espera);
     };
-  }, [busca, props.escolhido]);
+  }, [busca, props.escolhido, props.tipo]);
 
   if (props.escolhido) {
     return (
@@ -106,7 +108,7 @@ function SeletorAluno(props: {
 
   return (
     <div className="mt-2">
-      <input type="search" aria-label="Buscar aluno" placeholder="Buscar aluno pelo nome"
+      <input type="search" aria-label={`Buscar ${rotulo}`} placeholder={`Buscar ${rotulo} pelo nome`}
         value={busca} onChange={(e) => setBusca(e.target.value)} className={CAMPO + " mt-0"} />
       <Erro texto={erro} />
       <ul className="max-h-48 overflow-y-auto border-x border-b border-neutral-200">
@@ -120,7 +122,7 @@ function SeletorAluno(props: {
         ))}
         {resultado.length === 0 && (
           <li className="border-t border-neutral-200 px-3 py-2 text-sm text-neutral-500">
-            Nenhum aluno ativo encontrado.
+            Nenhum {rotulo} ativo encontrado.
           </li>
         )}
       </ul>
@@ -133,8 +135,8 @@ function SeletorAluno(props: {
 /* ------------------------------------------------------------------ */
 function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
   const [carrinho, setCarrinho] = useState<Map<string, number>>(new Map());
-  const [comprador, setComprador] = useState<"nenhum" | "aluno" | "avulso">("nenhum");
-  const [aluno, setAluno] = useState<AlunoBusca | null>(null);
+  const [comprador, setComprador] = useState<"nenhum" | "aluno" | "professor" | "avulso">("nenhum");
+  const [pessoa, setPessoa] = useState<PessoaBusca | null>(null);
   const [avulso, setAvulso] = useState("");
   const [forma, setForma] = useState("pix");
   const [obs, setObs] = useState("");
@@ -159,13 +161,16 @@ function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
 
   async function finalizar(e: FormEvent) {
     e.preventDefault();
-    if (comprador === "aluno" && !aluno) return setErro("Escolha o aluno ou mude a identificação.");
+    if ((comprador === "aluno" || comprador === "professor") && !pessoa) {
+      return setErro(`Escolha o ${comprador} ou mude a identificação.`);
+    }
     setOcupado(true);
     setErro("");
     const { error } = await supabase.rpc("registrar_venda", {
       p_itens: linhas.map((l) => ({ produto_id: l.produto.id, quantidade: l.quantidade })),
       p_forma: forma,
-      p_aluno_id: comprador === "aluno" ? aluno?.id : undefined,
+      p_aluno_id: comprador === "aluno" ? pessoa?.id : undefined,
+      p_professor_id: comprador === "professor" ? pessoa?.id : undefined,
       p_comprador: comprador === "avulso" ? avulso || undefined : undefined,
       p_observacao: obs || undefined,
     });
@@ -174,7 +179,7 @@ function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
     setAviso(`Venda de ${reais(total)} registrada.`);
     setCarrinho(new Map());
     setComprador("nenhum");
-    setAluno(null);
+    setPessoa(null);
     setAvulso("");
     setObs("");
     props.aoVender();
@@ -251,14 +256,17 @@ function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
             <select value={comprador} className={CAMPO}
               onChange={(e) => {
                 setComprador(e.target.value as typeof comprador);
-                setAluno(null);
+                setPessoa(null);
               }}>
               <option value="nenhum">Sem identificação</option>
               <option value="aluno">Aluno</option>
+              <option value="professor">Professor</option>
               <option value="avulso">Outra pessoa (nome)</option>
             </select>
           </label>
-          {comprador === "aluno" && <SeletorAluno escolhido={aluno} aoEscolher={setAluno} />}
+          {(comprador === "aluno" || comprador === "professor") && (
+            <SeletorPessoa tipo={comprador} escolhido={pessoa} aoEscolher={setPessoa} />
+          )}
           {comprador === "avulso" && (
             <input aria-label="Nome do comprador" maxLength={120} value={avulso}
               placeholder="Nome" className={CAMPO}
@@ -368,7 +376,7 @@ function HistoricoVendas(props: { versao: number; aoMudar: () => void }) {
                 }`}>
               <span className="min-w-0 flex-1 border-l-2 border-black pl-3">
                 <span className="block truncate text-sm font-medium">
-                  {v.comprador ?? "Sem identificação"}
+                  {v.comprador ?? "Sem identificação"}{v.professor && " · professor"}
                 </span>
                 <span className="block truncate text-xs text-neutral-500">
                   {br(v.data)} · {PAGAMENTOS[v.forma]} · {resumoItens(v.itens)}
@@ -411,7 +419,7 @@ function HistoricoVendas(props: { versao: number; aoMudar: () => void }) {
             <div>
               <p className="text-xs uppercase text-neutral-500">Venda de {br(janela.venda.data)}</p>
               <h3 className="break-words text-xl font-semibold">
-                {janela.venda.comprador ?? "Sem identificação"}
+                {janela.venda.comprador ?? "Sem identificação"}{janela.venda.professor && " · professor"}
               </h3>
             </div>
             <button type="button" aria-label="Fechar" disabled={ocupado}
@@ -641,8 +649,8 @@ export default function Vendas() {
         {VISTAS.map(([id, nome]) => (
           <button key={id} aria-pressed={vista === id} onClick={() => setVista(id)}
             className={`border px-3 py-1 text-xs ${vista === id
-              ? "border-black bg-black text-white"
-              : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                ? "border-black bg-black text-white"
+                : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>

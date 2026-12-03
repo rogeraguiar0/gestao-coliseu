@@ -220,6 +220,7 @@ export type Database = {
           id: string
           observacao: string | null
           pago: boolean
+          professor_id: string | null
           valor: number
         }
         ComputedFields: never
@@ -234,6 +235,7 @@ export type Database = {
           id?: string
           observacao?: string | null
           pago?: boolean
+          professor_id?: string | null
           valor?: number
         }
         Update: {
@@ -247,6 +249,7 @@ export type Database = {
           id?: string
           observacao?: string | null
           pago?: boolean
+          professor_id?: string | null
           valor?: number
         }
         Relationships: [
@@ -262,6 +265,13 @@ export type Database = {
             columns: ["evento_id"]
             isOneToOne: false
             referencedRelation: "eventos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "evento_participantes_professor_id_fkey"
+            columns: ["professor_id"]
+            isOneToOne: false
+            referencedRelation: "professores"
             referencedColumns: ["id"]
           },
         ]
@@ -629,6 +639,7 @@ export type Database = {
           forma_pagamento: string
           id: string
           observacao: string | null
+          professor_id: string | null
           total: number
         }
         ComputedFields: never
@@ -642,6 +653,7 @@ export type Database = {
           forma_pagamento: string
           id?: string
           observacao?: string | null
+          professor_id?: string | null
           total: number
         }
         Update: {
@@ -654,6 +666,7 @@ export type Database = {
           forma_pagamento?: string
           id?: string
           observacao?: string | null
+          professor_id?: string | null
           total?: number
         }
         Relationships: [
@@ -662,6 +675,13 @@ export type Database = {
             columns: ["aluno_id"]
             isOneToOne: false
             referencedRelation: "alunos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendas_professor_id_fkey"
+            columns: ["professor_id"]
+            isOneToOne: false
+            referencedRelation: "professores"
             referencedColumns: ["id"]
           },
         ]
@@ -704,10 +724,18 @@ export type Database = {
     }
     Functions: {
       adicionar_participantes: {
-        Args: { p_alunos: string[]; p_evento_id: string }
+        Args: {
+          p_alunos?: string[]
+          p_evento_id: string
+          p_professores?: string[]
+        }
         Returns: number
       }
       buscar_alunos: { Args: { p_busca?: string }; Returns: Json }
+      buscar_pessoas: {
+        Args: { p_busca?: string; p_tipo?: string }
+        Returns: Json
+      }
       definir_aluno_ativo: {
         Args: { p_ativo: boolean; p_id: string }
         Returns: undefined
@@ -762,6 +790,7 @@ export type Database = {
           p_forma: string
           p_itens: Json
           p_observacao?: string
+          p_professor_id?: string
         }
         Returns: string
       }
@@ -807,6 +836,7 @@ export type Database = {
           p_id?: string
           p_observacao?: string
           p_pago?: boolean
+          p_professor_id?: string
           p_valor?: number
         }
         Returns: string

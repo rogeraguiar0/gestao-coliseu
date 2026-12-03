@@ -175,7 +175,7 @@ export default function Dashboard() {
   const colunas = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4";
 
   return (
-    <section aria-busy={carregando} className="w-full">
+    <section aria-busy={carregando} className="w-full space-y-4">
       <header className="flex items-end justify-between gap-4 pb-2">
         <div>
           <h2 className="text-xl font-semibold">Dashboard</h2>

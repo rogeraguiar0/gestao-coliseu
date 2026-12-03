@@ -1,7 +1,7 @@
 import {
   useEffect, useRef, useState, type FormEvent, type ReactNode,
 } from "react";
-import { supabase } from "../lib/supabase";
+import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 
 type EventoLinha = {
   id: string; titulo: string; data: string; local: string | null;
@@ -11,7 +11,8 @@ type EventoLinha = {
 type Lista = { total: number; por_pagina: number; proximos: number; eventos: EventoLinha[] };
 
 type Participante = {
-  id: string; aluno_id: string | null; convidado: boolean; nome: string;
+  id: string; aluno_id: string | null; professor_id: string | null;
+  tipo: "aluno" | "professor" | "convidado"; convidado: boolean; nome: string;
   contato: string | null; valor: number; pago: boolean; forma: string | null;
   data_pagamento: string | null; observacao: string | null;
 };
@@ -23,13 +24,15 @@ type Detalhe = {
   resumo: { participantes: number; esperado: number; recebido: number; pendentes: number };
   participantes: Participante[];
 };
-type AlunoBusca = { id: string; nome: string; telefone: string | null };
+type PessoaBusca = { id: string; nome: string; telefone: string | null; tipo: "aluno" | "professor" };
+const chave = (tipo: string, id: string) => `${tipo}:${id}`;
 
 type FormEvento = {
   id?: string; titulo: string; data: string; local: string; descricao: string; valor: string;
 };
 type FormParticipante = {
-  id?: string; aluno_id: string | null; nome: string; contato: string;
+  id?: string; aluno_id: string | null; professor_id: string | null;
+  tipo: "aluno" | "professor" | "convidado"; nome: string; contato: string;
   valor: string; observacao: string; pago: boolean; forma: string; data: string;
   convidado: boolean;
 };
@@ -123,6 +126,9 @@ function Indicadores({ itens }: { itens: [string, string | number, boolean?][] }
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Formulário do evento (novo e edição)                                */
+/* ------------------------------------------------------------------ */
 function JanelaEvento(props: {
   inicial: FormEvento; aoFechar: () => void; aoSalvar: (id: string) => void;
 }) {
@@ -204,26 +210,26 @@ function JanelaEvento(props: {
 }
 
 /* ------------------------------------------------------------------ */
-/* Escolher alunos (vários de uma vez)                                 */
+/* Escolher alunos e professores (vários de uma vez)                   */
 /* ------------------------------------------------------------------ */
-function JanelaAlunos(props: {
+function JanelaPessoas(props: {
   eventoId: string; jaNoEvento: Set<string>;
   aoFechar: () => void; aoSalvar: (qtd: number) => void;
 }) {
   const [busca, setBusca] = useState("");
-  const [resultado, setResultado] = useState<AlunoBusca[] | null>(null);
-  const [escolhidos, setEscolhidos] = useState<Map<string, string>>(new Map());
+  const [resultado, setResultado] = useState<PessoaBusca[] | null>(null);
+  const [escolhidos, setEscolhidos] = useState<Map<string, PessoaBusca>>(new Map());
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
     let ignorar = false;
     const espera = setTimeout(() => {
-      supabase.rpc("buscar_alunos", { p_busca: busca }).then(({ data, error }) => {
+      supabase.rpc("buscar_pessoas", { p_busca: busca }).then(({ data, error }) => {
         if (ignorar) return;
         if (error) return setErro(error.message);
         setErro("");
-        setResultado(data as unknown as AlunoBusca[]);
+        setResultado(data as unknown as PessoaBusca[]);
       });
     }, 250);
     return () => {
@@ -232,10 +238,11 @@ function JanelaAlunos(props: {
     };
   }, [busca]);
 
-  function alternar(a: AlunoBusca) {
+  function alternar(a: PessoaBusca) {
     const novo = new Map(escolhidos);
-    if (novo.has(a.id)) novo.delete(a.id);
-    else novo.set(a.id, a.nome);
+    const k = chave(a.tipo, a.id);
+    if (novo.has(k)) novo.delete(k);
+    else novo.set(k, a);
     setEscolhidos(novo);
   }
 
@@ -244,7 +251,8 @@ function JanelaAlunos(props: {
     setErro("");
     const { error } = await supabase.rpc("adicionar_participantes", {
       p_evento_id: props.eventoId,
-      p_alunos: [...escolhidos.keys()],
+      p_alunos: [...escolhidos.values()].filter((x) => x.tipo === "aluno").map((x) => x.id),
+      p_professores: [...escolhidos.values()].filter((x) => x.tipo === "professor").map((x) => x.id),
     });
     setOcupado(false);
     if (error) return setErro(error.message);
@@ -252,28 +260,36 @@ function JanelaAlunos(props: {
   }
 
   return (
-    <Modal titulo="Adicionar alunos" aoFechar={props.aoFechar}>
-      <h3 className="border-b border-black pb-3 text-xl font-semibold">Adicionar alunos</h3>
-      <input type="search" autoFocus aria-label="Buscar aluno" placeholder="Buscar aluno pelo nome"
+    <Modal titulo="Adicionar pessoas" aoFechar={props.aoFechar}>
+      <h3 className="border-b border-black pb-3 text-xl font-semibold">Adicionar alunos e professores</h3>
+      <input type="search" autoFocus aria-label="Buscar pessoa" placeholder="Buscar pelo nome"
         value={busca} onChange={(e) => setBusca(e.target.value)} className={`${CAMPO} mb-3`} />
 
       <ul className="min-h-40 flex-1 overflow-y-auto border-t border-neutral-200">
         {resultado?.map((a) => {
-          const jaEsta = props.jaNoEvento.has(a.id);
+          const k = chave(a.tipo, a.id);
+          const jaEsta = props.jaNoEvento.has(k);
           return (
-            <li key={a.id} className="border-b border-neutral-200">
+            <li key={k} className="border-b border-neutral-200">
               <label className={`flex items-center gap-3 py-2 text-sm ${jaEsta ? "text-neutral-400" : "cursor-pointer"
                 }`}>
                 <input type="checkbox" className="accent-red-600" disabled={jaEsta}
-                  checked={jaEsta || escolhidos.has(a.id)} onChange={() => alternar(a)} />
-                <span className="min-w-0 flex-1 break-words">{a.nome}</span>
+                  checked={jaEsta || escolhidos.has(k)} onChange={() => alternar(a)} />
+                <span className="min-w-0 flex-1 break-words">
+                  {a.nome}
+                  {a.tipo === "professor" && (
+                    <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
+                      Professor
+                    </span>
+                  )}
+                </span>
                 {jaEsta && <span className="text-xs">já no evento</span>}
               </label>
             </li>
           );
         })}
         {resultado && resultado.length === 0 && (
-          <li className="py-4 text-sm text-neutral-500">Nenhum aluno ativo encontrado.</li>
+          <li className="py-4 text-sm text-neutral-500">Nenhum aluno ou professor ativo encontrado.</li>
         )}
         {!resultado && <li className="py-4 text-sm text-neutral-500">Carregando...</li>}
       </ul>
@@ -301,6 +317,9 @@ function JanelaAlunos(props: {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Participante: convidado novo, ou edição/pagamento                   */
+/* ------------------------------------------------------------------ */
 function JanelaParticipante(props: {
   eventoId: string; inicial: FormParticipante;
   aoFechar: () => void; aoSalvar: () => void;
@@ -318,6 +337,7 @@ function JanelaParticipante(props: {
       p_evento_id: props.eventoId,
       p_id: form.id,
       p_aluno_id: form.aluno_id ?? undefined,
+      p_professor_id: form.professor_id ?? undefined,
       p_convidado_nome: form.convidado ? form.nome : undefined,
       p_convidado_contato: form.convidado ? form.contato || undefined : undefined,
       p_valor: form.valor === "" ? undefined : Number(form.valor),
@@ -364,7 +384,7 @@ function JanelaParticipante(props: {
           </div>
         ) : (
           <p className="text-sm text-neutral-500">
-            Aluno{form.contato ? ` · ${formatarContato(form.contato)}` : ""}
+            {form.tipo === "professor" ? "Professor" : "Aluno"}{form.contato ? ` · ${formatarContato(form.contato)}` : ""}
           </p>
         )}
 
@@ -372,6 +392,9 @@ function JanelaParticipante(props: {
           Valor (R$)
           <input type="number" min="0" step="0.01" required value={form.valor} className={CAMPO}
             onChange={(e) => setForm({ ...form, valor: e.target.value })} />
+          <span className="mt-1 block text-xs font-normal normal-case text-neutral-500">
+            Use 0 para isentar (não fica como pendente).
+          </span>
         </label>
 
         <label className="block text-xs font-medium uppercase">
@@ -459,7 +482,8 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
 
   function pagamentoPadrao(p: Participante): FormParticipante {
     return {
-      id: p.id, aluno_id: p.aluno_id, convidado: p.convidado, nome: p.nome,
+      id: p.id, aluno_id: p.aluno_id, professor_id: p.professor_id, tipo: p.tipo,
+      convidado: p.convidado, nome: p.nome,
       contato: p.contato ?? "", valor: String(p.valor), observacao: p.observacao ?? "",
       pago: p.pago, forma: p.forma ?? "pix", data: p.data_pagamento ?? hoje(),
     };
@@ -552,7 +576,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
         <div className="flex gap-2">
           <button className="border border-black px-3 py-2 text-sm hover:bg-black hover:text-white"
             onClick={() => { setAviso(""); setJanela({ tipo: "alunos" }); }}>
-            Adicionar alunos
+            Adicionar pessoas
           </button>
           <button className="border border-neutral-300 px-3 py-2 text-sm hover:border-black"
             onClick={() => {
@@ -560,7 +584,8 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
               setJanela({
                 tipo: "participante",
                 form: {
-                  aluno_id: null, convidado: true, nome: "", contato: "",
+                  aluno_id: null, professor_id: null, tipo: "convidado",
+                  convidado: true, nome: "", contato: "",
                   valor: String(evento.valor_padrao), observacao: "", pago: false,
                   forma: "pix", data: hoje(),
                 },
@@ -572,47 +597,53 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
       </div>
 
       <ul className="border-t border-black">
-        {participantes.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 sm:flex-nowrap">
-            <button type="button" aria-haspopup="dialog"
-              onClick={() => setJanela({ tipo: "participante", form: pagamentoPadrao(p) })}
-              className={`flex min-w-0 flex-1 items-center gap-4 border-l-2 py-3 pl-3 text-left hover:bg-neutral-50 ${p.pago ? "border-black" : "border-red-600"
-                }`}>
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm font-medium">
-                  {p.nome}
-                  {p.convidado && (
-                    <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
-                      Convidado
-                    </span>
+        {participantes.map((p) => {
+          // valor 0 e sem pagamento = isento (ex.: professor), não fica pendente
+          const isento = !p.pago && p.valor === 0;
+          return (
+            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 sm:flex-nowrap">
+              <button type="button" aria-haspopup="dialog"
+                onClick={() => setJanela({ tipo: "participante", form: pagamentoPadrao(p) })}
+                className={`flex min-w-0 flex-1 items-center gap-4 border-l-2 py-3 pl-3 text-left hover:bg-neutral-50 ${p.pago ? "border-black" : isento ? "border-neutral-300" : "border-red-600"
+                  }`}>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-sm font-medium">
+                    {p.nome}
+                    {p.tipo !== "aluno" && (
+                      <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
+                        {p.tipo === "professor" ? "Professor" : "Convidado"}
+                      </span>
+                    )}
+                  </span>
+                  {p.convidado && p.contato && (
+                    <span className="block break-words text-xs text-neutral-500">{p.contato}</span>
                   )}
+                  {p.observacao && (
+                    <span className="line-clamp-1 break-words text-xs text-neutral-500">{p.observacao}</span>
+                  )}
+                  <span className={`block text-xs ${p.pago || isento ? "text-neutral-400" : "text-red-600"}`}>
+                    {p.pago
+                      ? `Pago em ${br(p.data_pagamento!)} · ${PAGAMENTOS[p.forma ?? ""] ?? p.forma}`
+                      : isento ? "Isento" : "Pendente"}
+                  </span>
                 </span>
-                {p.convidado && p.contato && (
-                  <span className="block break-words text-xs text-neutral-500">{p.contato}</span>
-                )}
-                {p.observacao && (
-                  <span className="line-clamp-1 break-words text-xs text-neutral-500">{p.observacao}</span>
-                )}
-                <span className={`block text-xs ${p.pago ? "text-neutral-400" : "text-red-600"}`}>
-                  {p.pago
-                    ? `Pago em ${br(p.data_pagamento!)} · ${PAGAMENTOS[p.forma ?? ""] ?? p.forma}`
-                    : "Pendente"}
+                <span className={`shrink-0 text-sm font-semibold ${isento ? "text-neutral-400" : ""}`}>
+                  {isento ? "Isento" : reais(p.valor)}
                 </span>
-              </span>
-              <span className="shrink-0 text-sm font-semibold">{reais(p.valor)}</span>
-            </button>
-            {!p.pago && (
-              <button type="button" aria-label={`Receber de ${p.nome}`}
-                className="ml-auto shrink-0 border border-black px-3 py-2 text-sm hover:bg-black hover:text-white sm:ml-0 sm:py-1"
-                onClick={() => setJanela({
-                  tipo: "participante",
-                  form: { ...pagamentoPadrao(p), pago: true },
-                })}>
-                Receber
               </button>
-            )}
-          </li>
-        ))}
+              {!p.pago && !isento && (
+                <button type="button" aria-label={`Receber de ${p.nome}`}
+                  className="ml-auto shrink-0 border border-black px-3 py-2 text-sm hover:bg-black hover:text-white sm:ml-0 sm:py-1"
+                  onClick={() => setJanela({
+                    tipo: "participante",
+                    form: { ...pagamentoPadrao(p), pago: true },
+                  })}>
+                  Receber
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {participantes.length === 0 && (
         <p className="py-4 text-sm text-neutral-500">Ninguém adicionado ainda.</p>
@@ -623,12 +654,14 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
           aoSalvar={() => { setJanela(null); recarregar(); }} />
       )}
       {janela?.tipo === "alunos" && (
-        <JanelaAlunos eventoId={props.id}
-          jaNoEvento={new Set(participantes.map((p) => p.aluno_id).filter(Boolean) as string[])}
+        <JanelaPessoas eventoId={props.id}
+          jaNoEvento={new Set(participantes.flatMap((p) =>
+            p.aluno_id ? [chave("aluno", p.aluno_id)]
+              : p.professor_id ? [chave("professor", p.professor_id)] : []))}
           aoFechar={() => setJanela(null)}
           aoSalvar={(qtd) => {
             setJanela(null);
-            setAviso(`${qtd} ${qtd === 1 ? "aluno adicionado" : "alunos adicionados"}.`);
+            setAviso(`${qtd} ${qtd === 1 ? "pessoa adicionada" : "pessoas adicionadas"}.`);
             recarregar();
           }} />
       )}
@@ -644,7 +677,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
 /* ------------------------------------------------------------------ */
 /* Lista de eventos                                                    */
 /* ------------------------------------------------------------------ */
-export default function Eventos() {
+export default function EventosTab() {
   const [aberto, setAberto] = useState<string | null>(null);
   const [lista, setLista] = useState<Lista | null>(null);
   const [pagina, setPagina] = useState(1);

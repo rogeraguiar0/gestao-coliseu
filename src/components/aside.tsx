@@ -1,17 +1,18 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react"
 import Logo from "../assets/logo.png"
 import { BotaoSair } from "./authGate"
+import { CalendarDays, ChartLine, CircleUser, ClipboardList, DollarSign, Dumbbell, ShoppingCart, SquareChartGantt, Users } from "lucide-react"
 
 const navButtons = [
-  { key: "dash", text: "Dashboard" },
-  { key: "pagamentos", text: "Pagamentos" },
-  { key: "vendas", text: "Vendas" },
-  { key: "ocorrencias", text: "Ocorrencias" },
-  { key: "eventos", text: "Eventos" },
-  { key: "alunos", text: "Alunos" },
-  { key: "prof", text: "Professores" },
-  { key: "aulas", text: "Aulas" },
-  { key: "planos", text: "Planos" },
+  { key: "dash", text: "Dashboard", icon: <ChartLine /> },
+  { key: "pagamentos", text: "Pagamentos", icon: <DollarSign /> },
+  { key: "vendas", text: "Vendas", icon: <ShoppingCart /> },
+  { key: "ocorrencias", text: "Ocorrencias", icon: <ClipboardList /> },
+  { key: "eventos", text: "Eventos", icon: <CalendarDays /> },
+  { key: "alunos", text: "Alunos", icon: <Users /> },
+  { key: "prof", text: "Professores", icon: <CircleUser /> },
+  { key: "aulas", text: "Aulas", icon: <Dumbbell /> },
+  { key: "planos", text: "Planos", icon: <SquareChartGantt /> },
 ]
 
 type Props = { tab: string, setTab: Dispatch<SetStateAction<string>> }
@@ -49,8 +50,9 @@ function Aside({ tab, setTab }: Props) {
             type="button"
             aria-current={i.text === tab ? "page" : undefined}
             onClick={() => escolher(i.text)}
-            className={`${i.text === tab ? "font-bold text-black max-md:border-red-500" : "text-zinc-700 max-md:border-transparent"} cursor-pointer max-md:w-full max-md:border-l-2 max-md:py-3 max-md:pl-3 max-md:text-left`}
+            className={`${i.text === tab ? "font-bold text-black max-md:border-red-500 cursor-default!" : "text-zinc-700 max-md:border-transparent hover:text-red-500 transition-colors cursor-pointer"} max-md:w-full max-md:border-l-2 max-md:py-3 max-md:pl-3 max-md:text-left flex items-center gap-2 `}
           >
+            {i.icon}
             {i.text}
           </button>
         ))}
