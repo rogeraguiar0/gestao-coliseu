@@ -275,7 +275,7 @@ function JanelaPessoas(props: {
                 }`}>
                 <input type="checkbox" className="accent-red-600" disabled={jaEsta}
                   checked={jaEsta || escolhidos.has(k)} onChange={() => alternar(a)} />
-                <span className="min-w-0 flex-1 break-words">
+                <span className="min-w-0 flex-1 wrap-break-word">
                   {a.nome}
                   {a.tipo === "professor" && (
                     <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
@@ -366,7 +366,7 @@ function JanelaParticipante(props: {
   return (
     <Modal titulo={titulo} aoFechar={props.aoFechar}>
       <form onSubmit={salvar} className="min-h-0 space-y-4 overflow-y-auto">
-        <h3 className="break-words border-b border-black pb-3 text-xl font-semibold">{titulo}</h3>
+        <h3 className="wrap-break-word border-b border-black pb-3 text-xl font-semibold">{titulo}</h3>
 
         {form.convidado ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -519,7 +519,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
   const falta = resumo.esperado - resumo.recebido;
 
   return (
-    <section className="w-full min-w-0 bg-white p-6 text-black">
+    <section className="w-full">
       <button type="button" className="mb-4 py-1 text-sm text-neutral-500 hover:text-red-600"
         onClick={props.aoVoltar}>
         ← Eventos
@@ -527,7 +527,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
 
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="break-words text-xl font-semibold">{evento.titulo}</h2>
+          <h2 className="wrap-break-word text-xl font-semibold">{evento.titulo}</h2>
           <div className="mt-2 h-0.5 w-8 bg-red-600" />
           <p className="mt-3 text-sm">
             {dataExtensa(evento.data)}
@@ -554,7 +554,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
       </header>
 
       {evento.descricao && (
-        <p className="mb-6 whitespace-pre-wrap break-words border-l-2 border-neutral-200 pl-4 text-sm leading-6 text-neutral-600">
+        <p className="mb-6 whitespace-pre-wrap wrap-break-word border-l-2 border-neutral-200 pl-4 text-sm leading-6 text-neutral-600">
           {evento.descricao}
         </p>
       )}
@@ -607,7 +607,7 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
                 className={`flex min-w-0 flex-1 items-center gap-4 border-l-2 py-3 pl-3 text-left hover:bg-neutral-50 ${p.pago ? "border-black" : isento ? "border-neutral-300" : "border-red-600"
                   }`}>
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-medium">
+                  <span className="block wrap-break-word text-sm font-medium">
                     {p.nome}
                     {p.tipo !== "aluno" && (
                       <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase text-neutral-500">
@@ -616,10 +616,10 @@ function EventoDetalhe(props: { id: string; aoVoltar: () => void }) {
                     )}
                   </span>
                   {p.convidado && p.contato && (
-                    <span className="block break-words text-xs text-neutral-500">{p.contato}</span>
+                    <span className="block wrap-break-word text-xs text-neutral-500">{p.contato}</span>
                   )}
                   {p.observacao && (
-                    <span className="line-clamp-1 break-words text-xs text-neutral-500">{p.observacao}</span>
+                    <span className="line-clamp-1 wrap-break-word text-xs text-neutral-500">{p.observacao}</span>
                   )}
                   <span className={`block text-xs ${p.pago || isento ? "text-neutral-400" : "text-red-600"}`}>
                     {p.pago
@@ -711,7 +711,7 @@ export default function EventosTab() {
 
   if (!lista) {
     return (
-      <div className="p-6">
+      <div className="">
         {erro ? <Erro texto={erro} /> : <p className="text-sm text-neutral-500">Carregando eventos...</p>}
         {erro && (
           <button className="text-sm underline" onClick={() => { setErro(""); setVersao((v) => v + 1); }}>
@@ -744,7 +744,7 @@ export default function EventosTab() {
             <button type="button" onClick={() => setAberto(e.id)}
               className="group flex w-full flex-wrap items-center gap-x-4 gap-y-1 border-l-2 border-red-600 py-4 pl-4 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-lg font-semibold group-hover:text-red-600">
+                <span className="block wrap-break-word text-lg font-semibold group-hover:text-red-600">
                   {e.titulo}
                 </span>
                 <span className="block text-sm text-neutral-600">
