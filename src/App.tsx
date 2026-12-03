@@ -7,6 +7,8 @@ import Aulas from "./tabs/aulas"
 import Planos from "./tabs/planos"
 import Ocorrencias from "./tabs/ocorrencias"
 import Pagamentos from "./tabs/pagamentos"
+import Vendas from "./tabs/vendas"
+import Eventos from "./tabs/eventos"
 
 function App() {
   const [tab, setTab] = useState("Dashboard")
@@ -14,7 +16,9 @@ function App() {
   const tabContent: Record<string, React.JSX.Element> = {
     Dashboard: <Dashboard />,
     Pagamentos: <Pagamentos />,
+    Vendas: <Vendas />,
     Ocorrencias: <Ocorrencias />,
+    Eventos: <Eventos />,
     Alunos: <Alunos />,
     Professores: <Professores />,
     Aulas: <Aulas />,

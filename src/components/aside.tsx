@@ -5,7 +5,9 @@ import { BotaoSair } from "./authGate"
 const navButtons = [
   { key: "dash", text: "Dashboard" },
   { key: "pagamentos", text: "Pagamentos" },
+  { key: "vendas", text: "Vendas" },
   { key: "ocorrencias", text: "Ocorrencias" },
+  { key: "eventos", text: "Eventos" },
   { key: "alunos", text: "Alunos" },
   { key: "prof", text: "Professores" },
   { key: "aulas", text: "Aulas" },
@@ -35,8 +37,8 @@ function Aside({ tab, setTab }: Props) {
   // o mesmo conteúdo serve ao aside (computador) e à gaveta (celular)
   const conteudo = (
     <>
-      <div className="flex items-center flex-col gap-4">
-        <img width={100} height={100} className="rounded-full" src={Logo} alt="" />
+      <div className="flex items-center gap-4">
+        <img width={50} height={50} className="rounded-full" src={Logo} alt="" />
         <h1 className="font-bold text-xl text-center">Gestão <span className="text-red-500">Coliseu</span></h1>
       </div>
 
@@ -63,7 +65,7 @@ function Aside({ tab, setTab }: Props) {
       {/* Celular: barra no topo com o botão do menu */}
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-300 bg-white px-4 py-2 md:hidden">
         <div className="flex items-center gap-3">
-          <img width={40} height={40} className="rounded-full" src={Logo} alt="" />
+          <img className="rounded-full h-4 w-4" src={Logo} alt="" />
           <span className="font-bold">Gestão <span className="text-red-500">Coliseu</span></span>
         </div>
         <button
@@ -95,7 +97,6 @@ function Aside({ tab, setTab }: Props) {
         </div>
       </dialog>
 
-      {/* Computador e tablet: aside fixo, como antes */}
       <aside className="sticky top-0 left-0 hidden h-screen w-70 shrink-0 flex-col gap-12 overflow-y-auto border-r border-zinc-300 p-4 md:flex">
         {conteudo}
       </aside>

@@ -13,11 +13,10 @@ async function sair() {
   if (error) window.alert(`Não foi possível sair: ${error.message}`);
 }
 
-/** Coloque no seu aside */
 export function BotaoSair({ className }: { className?: string }) {
   return (
     <button type="button" onClick={sair}
-      className={className ?? "w-fit px-4 py-2 text-sm text-neutral-500 hover:text-red-600 transition-colors"}>
+      className={className ?? "w-fit text-neutral-500 hover:text-red-600 transition-colors"}>
       Sair
     </button>
   );

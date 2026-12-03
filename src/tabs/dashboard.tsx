@@ -28,6 +28,22 @@ type Painel = {
   aniversariantes: { id: string; nome: string; dia: number }[];
 };
 
+type Extras = {
+  eventos: {
+    recebido_mes: number; recebimentos_mes: number; a_receber: number;
+    pendentes: number; proximos: number;
+    lista: {
+      id: string; titulo: string; data: string; participantes: number;
+      esperado: number; recebido: number; pendentes: number;
+    }[];
+  } | null;
+  vendas: {
+    vendido_mes: number; vendas_mes: number; vendido_mes_anterior: number;
+    formas: { forma: string; quantidade: number; valor: number }[];
+    produtos: { nome: string; quantidade: number; valor: number }[];
+  } | null;
+};
+
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const PERIODOS: Record<number, string> = {
   1: "Mensal", 3: "Trimestral", 6: "Semestral", 12: "Anual",
@@ -93,17 +109,18 @@ function Vazio({ children }: { children: ReactNode }) {
   return <p className="text-sm text-neutral-500">{children}</p>;
 }
 
-export default function DashboardTab() {
+export default function Dashboard() {
   const [painel, setPainel] = useState<Painel | null>(null);
   const [modalidade, setModalidade] = useState<string | null>(null); // null = Todos
+  const [extras, setExtras] = useState<Extras | null>(null);
+  const [erroExtras, setErroExtras] = useState("");
   const [versao, setVersao] = useState(0);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
-  // modalidade a que os dados exibidos pertencem
   const [exibida, setExibida] = useState<string | null>(null);
 
   useEffect(() => {
-    let ignorar = false; // descarta respostas antigas
+    let ignorar = false;
     setCarregando(true);
     setErro("");
     supabase
@@ -120,11 +137,26 @@ export default function DashboardTab() {
     };
   }, [modalidade, versao]);
 
+  // eventos e vendas não pertencem a uma modalidade: só aparecem em "Todos"
+  useEffect(() => {
+    if (modalidade !== null) return;
+    let ignorar = false;
+    setErroExtras("");
+    supabase.rpc("painel_extras").then(({ data, error }) => {
+      if (ignorar) return;
+      if (error) return setErroExtras(error.message);
+      setExtras(data as unknown as Extras);
+    });
+    return () => {
+      ignorar = true;
+    };
+  }, [modalidade, versao]);
+
   const atualizar = () => setVersao((v) => v + 1);
 
   if (!painel) {
     return (
-      <div className="text-sm">
+      <div className="p-6 text-sm">
         {erro ? (
           <>
             <p role="alert" className="mb-2 text-red-600">{erro}</p>
@@ -143,7 +175,7 @@ export default function DashboardTab() {
   const colunas = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4";
 
   return (
-    <section aria-busy={carregando} className="w-full space-y-4">
+    <section aria-busy={carregando} className="w-full">
       <header className="flex items-end justify-between gap-4 pb-2">
         <div>
           <h2 className="text-xl font-semibold">Dashboard</h2>
@@ -353,6 +385,93 @@ export default function DashboardTab() {
             )}
           </Bloco>
         </div>
+
+        {!exibida && (erroExtras || extras) && (
+          <div className="space-y-4 border-t border-neutral-200 pt-4">
+            <div>
+              <h3 className="text-sm font-semibold">Eventos e vendas</h3>
+              <p className="text-xs text-neutral-500">
+                Separados das mensalidades: não entram na receita nem no recebido acima.
+              </p>
+            </div>
+            {erroExtras && (
+              <p role="alert" className="text-sm text-red-600">
+                Não foi possível carregar eventos e vendas: {erroExtras}
+              </p>
+            )}
+            {extras?.eventos && extras.vendas && (() => {
+              const ev = extras.eventos;
+              const vd = extras.vendas;
+              return (
+                <>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+                    <Indicador titulo="Vendido no mês" valor={reais(vd.vendido_mes)}
+                      detalhe={`${plural(vd.vendas_mes, "venda", "vendas")} · mês anterior: ${reais(vd.vendido_mes_anterior)}`} />
+                    <Indicador titulo="Ticket médio das vendas"
+                      valor={reais(vd.vendas_mes ? vd.vendido_mes / vd.vendas_mes : 0)}
+                      detalhe="Vendas do mês, sem estornos" />
+                    <Indicador titulo="Recebido em eventos (mês)" valor={reais(ev.recebido_mes)}
+                      detalhe={plural(ev.recebimentos_mes, "pagamento", "pagamentos")} />
+                    <Indicador titulo="A receber em eventos" valor={reais(ev.a_receber)}
+                      detalhe={`${plural(ev.pendentes, "participante", "participantes")} sem pagar`}
+                      alerta={ev.pendentes > 0} />
+                  </div>
+
+                  <div className={colunas}>
+                    <Bloco titulo="Próximos eventos">
+                      {ev.lista.length === 0 ? (
+                        <Vazio>Nenhum evento marcado.</Vazio>
+                      ) : (
+                        <ul className="space-y-2">
+                          {ev.lista.map((e) => (
+                            <li key={e.id} className="flex justify-between gap-3 text-sm">
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium">{e.titulo}</span>
+                                <span className="block text-xs text-neutral-500">
+                                  {br(e.data)} · {plural(e.participantes, "participante", "participantes")}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-right">
+                                <span className="block">{reais(e.recebido)}</span>
+                                <span className={`block text-xs ${e.pendentes > 0 ? "text-red-600" : "text-neutral-500"}`}>
+                                  de {reais(e.esperado)}
+                                </span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {ev.proximos > ev.lista.length && (
+                        <p className="mt-3 text-xs text-neutral-500">
+                          Mostrando {ev.lista.length} de {ev.proximos}.
+                        </p>
+                      )}
+                    </Bloco>
+                    <Bloco titulo="Mais vendidos no mês">
+                      <Barras itens={vd.produtos.map((p) => ({
+                        rotulo: p.nome,
+                        valor: p.valor,
+                        texto: `${reais(p.valor)} · ${p.quantidade} un.`,
+                      }))} />
+                    </Bloco>
+                    <Bloco titulo="Vendas do mês por forma">
+                      <Barras itens={vd.formas.map((f) => ({
+                        rotulo: PAGAMENTOS[f.forma] ?? f.forma,
+                        valor: f.valor,
+                        texto: `${reais(f.valor)} · ${plural(f.quantidade, "venda", "vendas")}`,
+                      }))} />
+                    </Bloco>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+        {exibida && (
+          <p className="text-xs text-neutral-500">
+            Eventos e vendas não são divididos por modalidade; veja em "Todos".
+          </p>
+        )}
       </div>
     </section>
   );
