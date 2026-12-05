@@ -54,7 +54,7 @@ function Modal(props: {
       onClick={(e) => {
         if (e.target === ref.current && props.fecharNoFundo) props.aoFechar();
       }}>
-      <div className="flex max-h-[85vh] flex-col p-6">{props.children}</div>
+      <div className="flex max-h-[85vh] flex-col p-4">{props.children}</div>
     </dialog>
   );
 }

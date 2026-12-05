@@ -47,6 +47,7 @@ export type Database = {
       }
       alunos: {
         Row: {
+          apelido: string | null
           ativo: boolean
           cpf: string
           criado_em: string
@@ -55,6 +56,7 @@ export type Database = {
           id: string
           inadimplente: boolean
           nome: string
+          observacao: string | null
           plano_antigo: string | null
           plano_id: string | null
           responsavel_nome: string | null
@@ -62,6 +64,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          apelido?: string | null
           ativo?: boolean
           cpf: string
           criado_em?: string
@@ -70,12 +73,14 @@ export type Database = {
           id?: string
           inadimplente?: boolean
           nome: string
+          observacao?: string | null
           plano_antigo?: string | null
           plano_id?: string | null
           responsavel_nome?: string | null
           telefone?: string | null
         }
         Update: {
+          apelido?: string | null
           ativo?: boolean
           cpf?: string
           criado_em?: string
@@ -84,6 +89,7 @@ export type Database = {
           id?: string
           inadimplente?: boolean
           nome?: string
+          observacao?: string | null
           plano_antigo?: string | null
           plano_id?: string | null
           responsavel_nome?: string | null
@@ -151,6 +157,103 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      despesas: {
+        Row: {
+          categoria: string
+          competencia: string
+          criado_em: string
+          criado_por: string | null
+          data: string
+          data_pagamento: string | null
+          descricao: string
+          fixa_id: string | null
+          id: string
+          observacao: string | null
+          pago: boolean
+          tipo: string
+          validada: boolean
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          categoria: string
+          competencia: string
+          criado_em?: string
+          criado_por?: string | null
+          data: string
+          data_pagamento?: string | null
+          descricao: string
+          fixa_id?: string | null
+          id?: string
+          observacao?: string | null
+          pago?: boolean
+          tipo: string
+          validada?: boolean
+          valor: number
+        }
+        Update: {
+          categoria?: string
+          competencia?: string
+          criado_em?: string
+          criado_por?: string | null
+          data?: string
+          data_pagamento?: string | null
+          descricao?: string
+          fixa_id?: string | null
+          id?: string
+          observacao?: string | null
+          pago?: boolean
+          tipo?: string
+          validada?: boolean
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "despesas_fixa_id_fkey"
+            columns: ["fixa_id"]
+            isOneToOne: false
+            referencedRelation: "despesas_fixas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      despesas_fixas: {
+        Row: {
+          ativa: boolean
+          categoria: string
+          criado_em: string
+          descricao: string
+          dia_vencimento: number
+          fim: string | null
+          id: string
+          inicio: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          ativa?: boolean
+          categoria: string
+          criado_em?: string
+          descricao: string
+          dia_vencimento: number
+          fim?: string | null
+          id?: string
+          inicio: string
+          valor: number
+        }
+        Update: {
+          ativa?: boolean
+          categoria?: string
+          criado_em?: string
+          descricao?: string
+          dia_vencimento?: number
+          fim?: string | null
+          id?: string
+          inicio?: string
+          valor?: number
+        }
+        Relationships: []
       }
       escala_semanal: {
         Row: {
@@ -464,6 +567,25 @@ export type Database = {
           },
         ]
       }
+      perfis: {
+        Row: {
+          criado_em: string
+          papel: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          papel: string
+          user_id: string
+        }
+        Update: {
+          criado_em?: string
+          papel?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       planos: {
         Row: {
           ativo: boolean
@@ -562,6 +684,7 @@ export type Database = {
       }
       professores: {
         Row: {
+          apelido: string | null
           ativo: boolean
           criado_em: string
           escala: string | null
@@ -570,6 +693,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          apelido?: string | null
           ativo?: boolean
           criado_em?: string
           escala?: string | null
@@ -577,11 +701,46 @@ export type Database = {
           nome: string
         }
         Update: {
+          apelido?: string | null
           ativo?: boolean
           criado_em?: string
           escala?: string | null
           id?: string
           nome?: string
+        }
+        Relationships: []
+      }
+      repasses_parcerias: {
+        Row: {
+          atualizado_em: string
+          competencia: string
+          criado_em: string
+          criado_por: string | null
+          id: string
+          observacao: string | null
+          plataforma: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          competencia: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          observacao?: string | null
+          plataforma: string
+          valor: number
+        }
+        Update: {
+          atualizado_em?: string
+          competencia?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          observacao?: string | null
+          plataforma?: string
+          valor?: number
         }
         Relationships: []
       }
@@ -740,7 +899,12 @@ export type Database = {
         Args: { p_ativo: boolean; p_id: string }
         Returns: undefined
       }
+      definir_pagamento_despesa: {
+        Args: { p_data_pagamento?: string; p_id: string; p_pago: boolean }
+        Returns: undefined
+      }
       detalhe_evento: { Args: { p_id: string }; Returns: Json }
+      eh_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       estornar_pagamento: {
         Args: { p_id: string; p_motivo: string }
         Returns: undefined
@@ -749,17 +913,26 @@ export type Database = {
         Args: { p_id: string; p_motivo: string }
         Returns: undefined
       }
+      excluir_despesa: { Args: { p_id: string }; Returns: undefined }
+      excluir_despesa_fixa: { Args: { p_id: string }; Returns: undefined }
       excluir_evento: { Args: { p_id: string }; Returns: undefined }
       excluir_ocorrencia: { Args: { p_id: string }; Returns: undefined }
       excluir_plano: { Args: { p_id: string }; Returns: string }
       excluir_produto: { Args: { p_id: string }; Returns: undefined }
       excluir_professor: { Args: { p_id: string }; Returns: string }
+      excluir_repasse: { Args: { p_id: string }; Returns: undefined }
+      exigir_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
+      gerar_despesas_fixas: { Args: { p_mes: string }; Returns: undefined }
       gerar_semana: { Args: { p_segunda: string }; Returns: number }
+      limitar_financeiro: { Args: { j: Json }; Returns: Json }
       listar_produtos: { Args: Record<PropertyKey, never>; Returns: Json }
+      mes_atual: { Args: Record<PropertyKey, never>; Returns: string }
+      meu_papel: { Args: Record<PropertyKey, never>; Returns: string }
       painel_alunos: {
         Args: { p_busca?: string; p_filtro?: string; p_pagina?: number }
         Returns: Json
       }
+      painel_despesas: { Args: { p_mes?: string }; Returns: Json }
       painel_eventos: { Args: { p_pagina?: number }; Returns: Json }
       painel_extras: { Args: Record<PropertyKey, never>; Returns: Json }
       painel_gestao: { Args: { p_modalidade?: string }; Returns: Json }
@@ -767,6 +940,8 @@ export type Database = {
         Args: { p_busca?: string; p_pagina?: number; p_visao?: string }
         Returns: Json
       }
+      painel_parcerias: { Args: { p_mes?: string }; Returns: Json }
+      painel_resultado: { Args: { p_mes?: string }; Returns: Json }
       painel_vendas: { Args: { p_pagina?: number }; Returns: Json }
       registrar_pagamento: {
         Args: {
@@ -797,6 +972,7 @@ export type Database = {
       remover_participante: { Args: { p_id: string }; Returns: undefined }
       salvar_aluno: {
         Args: {
+          p_apelido?: string
           p_cpf: string
           p_data_nascimento: string
           p_forma_pagamento: string
@@ -804,9 +980,36 @@ export type Database = {
           p_inadimplente: boolean
           p_modalidades: string[]
           p_nome: string
+          p_observacao?: string
           p_plano_id: string
           p_responsavel_nome?: string
           p_telefone?: string
+        }
+        Returns: string
+      }
+      salvar_despesa: {
+        Args: {
+          p_categoria: string
+          p_data: string
+          p_data_pagamento?: string
+          p_descricao: string
+          p_id?: string
+          p_observacao?: string
+          p_pago?: boolean
+          p_valor: number
+        }
+        Returns: string
+      }
+      salvar_despesa_fixa: {
+        Args: {
+          p_ativa?: boolean
+          p_categoria: string
+          p_descricao: string
+          p_dia: number
+          p_fim?: string
+          p_id?: string
+          p_inicio?: string
+          p_valor: number
         }
         Returns: string
       }
@@ -865,6 +1068,7 @@ export type Database = {
       }
       salvar_professor: {
         Args: {
+          p_apelido?: string
           p_ativo: boolean
           p_escala: string
           p_id?: string
@@ -875,6 +1079,19 @@ export type Database = {
       }
       salvar_professores: {
         Args: { p_mudancas: Json; p_segunda?: string }
+        Returns: undefined
+      }
+      salvar_repasse: {
+        Args: {
+          p_mes: string
+          p_observacao?: string
+          p_plataforma: string
+          p_valor: number
+        }
+        Returns: string
+      }
+      validar_despesa: {
+        Args: { p_id: string; p_observacao?: string; p_valor: number }
         Returns: undefined
       }
     }

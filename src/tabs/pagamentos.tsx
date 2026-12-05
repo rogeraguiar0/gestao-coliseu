@@ -56,7 +56,7 @@ const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
 const reais = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const br = (data: string) => data.split("-").reverse().join("/");
 const dois = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
@@ -122,7 +122,7 @@ function Modal(props: {
       onClick={(e) => {
         if (e.target === ref.current && props.fecharNoFundo) props.aoFechar();
       }}>
-      <div className="max-h-[85vh] overflow-y-auto p-6">{props.children}</div>
+      <div className="max-h-[85vh] overflow-y-auto p-4">{props.children}</div>
     </dialog>
   );
 }

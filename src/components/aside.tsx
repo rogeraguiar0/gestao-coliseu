@@ -67,7 +67,7 @@ function Aside({ tab, setTab }: Props) {
       {/* Celular: barra no topo com o botão do menu */}
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-300 bg-white px-4 py-2 md:hidden">
         <div className="flex items-center gap-3">
-          <img className="rounded-full h-4 w-4" src={Logo} alt="" />
+          <img className="rounded-full h-12.5 w-12.5" src={Logo} alt="" />
           <span className="font-bold">Gestão <span className="text-red-500">Coliseu</span></span>
         </div>
         <button

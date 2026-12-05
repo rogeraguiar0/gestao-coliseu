@@ -26,7 +26,7 @@ export function BotaoSair({ className }: { className?: string }) {
 
 function Moldura({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white p-6 text-black">
+    <main className="flex min-h-screen items-center justify-center bg-white p-4 text-black">
       <div className="w-full max-w-sm border-t-2 border-red-600 pt-6">{children}</div>
     </main>
   );

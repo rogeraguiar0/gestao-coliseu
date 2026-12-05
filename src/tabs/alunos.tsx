@@ -5,6 +5,8 @@ type Item = { id: string; nome: string };
 type Aluno = {
   id: string;
   nome: string;
+  apelido: string | null;
+  observacao: string | null;
   data_nascimento: string;
   cpf_mascarado: string;
   telefone: string | null;
@@ -18,7 +20,7 @@ type Aluno = {
   modalidades: Item[];
 };
 type Painel = {
-  resumo: { ativos: number; inativos: number; inadimplentes: number; receita_mensal: number };
+  resumo: { ativos: number; inativos: number; inadimplentes: number; receita_mensal?: number };
   modalidades: { nome: string; total: number }[];
   total: number;
   por_pagina: number;
@@ -34,6 +36,8 @@ type Opcoes = {
 type Formulario = {
   id: string | null;
   nome: string;
+  apelido: string;
+  observacao: string;
   data_nascimento: string;
   cpf: string;
   telefone: string;
@@ -45,7 +49,7 @@ type Formulario = {
 };
 
 const NOVO: Formulario = {
-  id: null, nome: "", data_nascimento: "", cpf: "", telefone: "",
+  id: null, nome: "", apelido: "", observacao: "", data_nascimento: "", cpf: "", telefone: "",
   responsavel_nome: "", plano_id: "",
   forma_pagamento: "pix", inadimplente: false, modalidades: [],
 };
@@ -87,7 +91,7 @@ function ehMenor(nascimento: string) {
 }
 
 const reais = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function mensagem(m: string) {
   if (m.includes("alunos_cpf_key")) return "Já existe um aluno com esse CPF.";
@@ -158,6 +162,8 @@ export default function AlunosTab() {
     abrir({
       id: a.id,
       nome: a.nome,
+      apelido: a.apelido ?? "",
+      observacao: a.observacao ?? "",
       data_nascimento: a.data_nascimento,
       cpf: "", // vazio mantém o CPF atual
       telefone: formatarTelefone(a.telefone ?? ""),
@@ -186,6 +192,8 @@ export default function AlunosTab() {
     const { error } = await supabase.rpc("salvar_aluno", {
       p_id: form.id ?? undefined,
       p_nome: form.nome,
+      p_apelido: form.apelido.trim() || undefined,
+      p_observacao: form.observacao.trim() || undefined,
       p_data_nascimento: form.data_nascimento,
       p_cpf: form.cpf,
       p_telefone: form.telefone,
@@ -271,7 +279,9 @@ export default function AlunosTab() {
           ["Ativos", resumo.ativos],
           ["Inadimplentes", resumo.inadimplentes],
           ["Inativos", resumo.inativos],
-          ["Receita mensal prevista", reais(resumo.receita_mensal)],
+          ...(resumo.receita_mensal === undefined
+            ? []
+            : [["Receita mensal prevista", reais(resumo.receita_mensal)]]),
         ].map(([rotulo, valor]) => (
           <div key={rotulo} className="border border-t-2 border-neutral-200 border-t-black p-3">
             <dt className="text-xs uppercase text-neutral-500">{rotulo}</dt>
@@ -310,6 +320,13 @@ export default function AlunosTab() {
             Nome
             <input autoFocus required pattern=".*\S.*" value={form.nome} className={CAMPO}
               onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+          </label>
+
+          <label className="block text-xs font-medium uppercase">
+            Apelido (opcional)
+            <input maxLength={40} value={form.apelido} className={CAMPO}
+              placeholder="Como o aluno é chamado nas aulas"
+              onChange={(e) => setForm({ ...form, apelido: e.target.value })} />
           </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -392,8 +409,8 @@ export default function AlunosTab() {
                         })
                       }
                       className={`border px-3 py-1 text-xs ${marcada
-                        ? "border-black bg-black text-white"
-                        : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                          ? "border-black bg-black text-white"
+                          : "border-neutral-300 text-neutral-600 hover:border-red-600"
                         }`}>
                       {m.nome}
                     </button>
@@ -404,6 +421,17 @@ export default function AlunosTab() {
               <p className="mt-2 text-xs text-red-600">{incompativel}</p>
             )}
           </fieldset>
+
+          <label className="block text-xs font-medium uppercase">
+            Observação (opcional)
+            <textarea rows={3} maxLength={1000} value={form.observacao}
+              className={`${CAMPO} resize-y normal-case`}
+              placeholder="Graduação, lesões, pontos de atenção..."
+              onChange={(e) => setForm({ ...form, observacao: e.target.value })} />
+            <span className="mt-1 block text-right normal-case text-neutral-400">
+              {form.observacao.length}/1000
+            </span>
+          </label>
 
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.inadimplente} className="accent-red-600"
@@ -430,15 +458,15 @@ export default function AlunosTab() {
           <button key={id} aria-pressed={consulta.filtro === id}
             onClick={() => setConsulta((c) => ({ ...c, filtro: id, pagina: 1 }))}
             className={`border px-3 py-1 text-xs ${consulta.filtro === id
-              ? "border-black bg-black text-white"
-              : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                ? "border-black bg-black text-white"
+                : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>
         ))}
-        <input type="search" aria-label="Buscar aluno" placeholder="Nome ou CPF completo"
+        <input type="search" aria-label="Buscar aluno" placeholder="Nome, apelido ou CPF completo"
           value={busca} onChange={(e) => setBusca(e.target.value)}
-          className="w-full border border-neutral-300 px-3 py-1 text-sm sm:ml-auto sm:w-56 outline-none focus:border-black" />
+          className="w-full border border-neutral-300 px-3 py-1 text-sm sm:ml-auto sm:w-72 outline-none focus:border-black" />
       </div>
 
       <ul aria-busy={atualizando}
@@ -447,8 +475,11 @@ export default function AlunosTab() {
           <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-neutral-200 py-3 sm:flex-nowrap">
             <div className={`w-full min-w-0 border-l-2 pl-3 sm:w-auto sm:flex-1 ${a.ativo ? "border-red-600" : "border-neutral-300 text-neutral-400"
               }`}>
-              <p className="wrap-break-word text-sm font-medium sm:truncate">
+              <p className="break-words text-sm font-medium sm:truncate">
                 {a.nome}
+                {a.apelido && (
+                  <span className="ml-2 font-normal text-neutral-500">“{a.apelido}”</span>
+                )}
                 {a.inadimplente && (
                   <span className="ml-2 bg-red-600 px-1.5 py-0.5 text-[10px] uppercase text-white">
                     Inadimplente
@@ -458,7 +489,7 @@ export default function AlunosTab() {
               <p className="text-xs text-neutral-500">
                 {a.modalidades.map((m) => m.nome).join(" · ") || "Sem modalidade"}
               </p>
-              <p className="wrap-break-word text-xs text-neutral-500 sm:truncate">
+              <p className="break-words text-xs text-neutral-500 sm:truncate">
                 {a.telefone ? formatarTelefone(a.telefone) : (
                   <span className="text-red-600">Sem telefone</span>
                 )}
@@ -471,6 +502,11 @@ export default function AlunosTab() {
               <p className="text-xs text-neutral-400">
                 {a.plano ?? "Sem plano"} · {PAGAMENTOS[a.forma_pagamento]}
               </p>
+              {a.observacao && (
+                <p className="mt-1 line-clamp-2 break-words text-xs italic text-neutral-600">
+                  {a.observacao}
+                </p>
+              )}
             </div>
             <button disabled={ocupado} className="py-2 pl-3.5 text-sm hover:underline sm:py-0 sm:pl-0"
               onClick={() => editar(a)}>

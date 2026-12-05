@@ -5,16 +5,18 @@ type Modalidade = { id: string; nome: string; ativo: boolean };
 type Professor = {
   id: string;
   nome: string;
+  apelido: string | null;
   escala: string | null;
   ativo: boolean;
   modalidades: string[]; // ids
 };
-type Formulario = Omit<Professor, "id" | "escala"> & {
+type Formulario = Omit<Professor, "id" | "escala" | "apelido"> & {
   id: string | null;
+  apelido: string;
   escala: string;
 };
 
-const NOVO: Formulario = { id: null, nome: "", escala: "", ativo: true, modalidades: [] };
+const NOVO: Formulario = { id: null, nome: "", apelido: "", escala: "", ativo: true, modalidades: [] };
 const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
@@ -29,7 +31,7 @@ export default function ProfessoresTab() {
 
   async function carregar() {
     const [p, m, v] = await Promise.all([
-      supabase.from("professores").select("id, nome, escala, ativo").order("nome"),
+      supabase.from("professores").select("id, nome, apelido, escala, ativo").order("nome"),
       supabase.from("modalidades").select("id, nome, ativo").order("nome"),
       supabase.from("professor_modalidades").select("professor_id, modalidade_id"),
     ]);
@@ -82,6 +84,7 @@ export default function ProfessoresTab() {
     const { error } = await supabase.rpc("salvar_professor", {
       p_id: form.id ?? undefined,
       p_nome: form.nome,
+      p_apelido: form.apelido.trim() || undefined,
       p_escala: form.escala,
       p_ativo: form.ativo,
       p_modalidades: form.modalidades,
@@ -126,14 +129,14 @@ export default function ProfessoresTab() {
   const nomeDe = (id: string) => modalidades.find((m) => m.id === id)?.nome;
 
   if (carregando) {
-    return <p className="text-sm text-neutral-500">Carregando professores...</p>;
+    return <p className="p-6 text-sm text-neutral-500">Carregando professores...</p>;
   }
 
   return (
-    <section className="w-full">
+    <section className="w-full min-w-0">
       <header className="mb-6 flex items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold">Time de Professores</h2>
+          <h2 className="text-xl font-semibold">Professores</h2>
           <div className="mt-2 h-0.5 w-8 bg-red-600" />
         </div>
         <button disabled={ocupado} onClick={() => abrir(NOVO)}
@@ -165,6 +168,12 @@ export default function ProfessoresTab() {
           </label>
 
           <label className="block text-xs font-medium uppercase">
+            Apelido (opcional)
+            <input maxLength={40} value={form.apelido} className={CAMPO}
+              onChange={(e) => setForm({ ...form, apelido: e.target.value })} />
+          </label>
+
+          <label className="block text-xs font-medium uppercase">
             Escala / rotina
             <textarea rows={2} value={form.escala} className={CAMPO}
               onChange={(e) => setForm({ ...form, escala: e.target.value })} />
@@ -181,8 +190,8 @@ export default function ProfessoresTab() {
                     <button key={m.id} type="button" aria-pressed={marcada}
                       onClick={() => alternar(m.id)}
                       className={`border px-3 py-1 text-xs ${marcada
-                        ? "border-black bg-black text-white"
-                        : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                          ? "border-black bg-black text-white"
+                          : "border-neutral-300 text-neutral-600 hover:border-red-600"
                         }`}>
                       {m.nome}
                     </button>
@@ -223,6 +232,9 @@ export default function ProfessoresTab() {
                 }`}>
                 <p className="text-sm font-medium">
                   {p.nome}
+                  {p.apelido && (
+                    <span className="ml-2 font-normal text-neutral-500">“{p.apelido}”</span>
+                  )}
                   {!p.ativo && <span className="ml-2 text-xs uppercase">Inativo</span>}
                 </p>
                 <p className="text-xs text-neutral-500">
@@ -233,7 +245,7 @@ export default function ProfessoresTab() {
                 )}
               </div>
               <button disabled={ocupado} className="text-sm hover:underline"
-                onClick={() => abrir({ ...p, escala: p.escala ?? "" })}>
+                onClick={() => abrir({ ...p, apelido: p.apelido ?? "", escala: p.escala ?? "" })}>
                 Editar
               </button>
               <button disabled={ocupado} className="text-sm text-red-600 hover:underline"

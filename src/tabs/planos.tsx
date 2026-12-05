@@ -35,7 +35,7 @@ const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
 const reais = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const artesTexto = (n: number) => `${n} ${n === 1 ? "arte marcial" : "artes marciais"}`;
 
