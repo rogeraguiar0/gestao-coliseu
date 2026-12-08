@@ -73,7 +73,7 @@ function EventosLista() {
         className={`border-t border-black ${atualizando ? "opacity-50" : ""}`}>
         {lista.eventos.map((e) => (
           <li key={e.id} className="border-b border-neutral-200 border-l-2 border-l-red-600 py-4 pl-4">
-            <p className="break-words text-lg font-semibold">{e.titulo}</p>
+            <p className="wrap-break-word text-lg font-semibold">{e.titulo}</p>
             <p className="text-sm text-neutral-600">
               {dataExtensa(e.data)}{e.local ? ` · ${e.local}` : ""}
             </p>
@@ -115,6 +115,6 @@ function EventosLista() {
 
 export default function EventosTab() {
   const papel = usePapel();
-  if (!papel) return <p className="p-6 text-sm text-neutral-500">Carregando...</p>;
+  if (!papel) return <p className="text-sm text-neutral-500">Carregando...</p>;
   return papel === "admin" ? <EventosAdmin /> : <EventosLista />;
 }

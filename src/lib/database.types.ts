@@ -594,10 +594,13 @@ export type Database = {
           id: string
           inclui_funcional: boolean
           mensal_credito: number | null
+          nivel: string | null
           nome: string
+          parceiro: string | null
           qtd_artes: number | null
           valor_a_vista: number
           valor_credito: number
+          vezes_semana: number | null
         }
         ComputedFields: never
         Insert: {
@@ -607,10 +610,13 @@ export type Database = {
           id?: string
           inclui_funcional?: boolean
           mensal_credito?: never
+          nivel?: string | null
           nome: string
+          parceiro?: string | null
           qtd_artes?: number | null
           valor_a_vista: number
           valor_credito: number
+          vezes_semana?: number | null
         }
         Update: {
           ativo?: boolean
@@ -619,10 +625,13 @@ export type Database = {
           id?: string
           inclui_funcional?: boolean
           mensal_credito?: never
+          nivel?: string | null
           nome?: string
+          parceiro?: string | null
           qtd_artes?: number | null
           valor_a_vista?: number
           valor_credito?: number
+          vezes_semana?: number | null
         }
         Relationships: []
       }
@@ -1050,10 +1059,13 @@ export type Database = {
           p_duracao_meses: number
           p_id?: string
           p_inclui_funcional: boolean
+          p_nivel?: string
           p_nome: string
+          p_parceiro?: string
           p_qtd_artes?: number
           p_valor_a_vista: number
           p_valor_credito: number
+          p_vezes_semana?: number
         }
         Returns: string
       }

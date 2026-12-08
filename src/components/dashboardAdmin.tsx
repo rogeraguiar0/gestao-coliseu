@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 import PainelGestao from "./painelGestao";
 import DespesasAdmin from "./despesasAdmin";
+import { Colunas, Faixa, Rosca } from "./grafico";
 
 type Aba = "geral" | "resultado" | "despesas" | "parcerias";
 
@@ -35,12 +36,12 @@ const CATEGORIAS: Record<string, string> = {
 };
 const PLATAFORMAS: Record<string, string> = { wellhub: "Wellhub", totalpass: "TotalPass" };
 const CAMPO =
-  "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
+  "mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-red-500 focus:ring-2 focus:ring-red-500/10";
 const BOTAO_PRETO =
-  "bg-black px-4 py-2 text-sm text-white hover:bg-red-600 disabled:opacity-50";
+  "inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50";
 
 const reais = (v: number) =>
-  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dois = (n: number) => String(n).padStart(2, "0");
 const mesAtual = () => {
   const d = new Date();
@@ -65,22 +66,20 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 
 function SeletorMes(props: { mes: string; aoMudar: (m: string) => void }) {
   return (
-    <div className="flex items-center gap-1 text-sm">
-      <button type="button" aria-label="Mês anterior" className="px-3 py-1"
-        onClick={() => props.aoMudar(somarMeses(props.mes, -1))}>‹</button>
-      <span className="min-w-32 text-center">{nomeMes(props.mes)}</span>
-      <button type="button" aria-label="Próximo mês" className="px-3 py-1 disabled:opacity-30"
-        disabled={props.mes >= mesAtual()} onClick={() => props.aoMudar(somarMeses(props.mes, 1))}>›</button>
+    <div className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 shadow-sm">
+      <button type="button" aria-label="Mês anterior" className="grid h-9 w-9 place-items-center rounded-lg text-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-950" onClick={() => props.aoMudar(somarMeses(props.mes, -1))}>‹</button>
+      <span className="min-w-36 px-2 text-center text-sm font-semibold capitalize text-neutral-800">{nomeMes(props.mes)}</span>
+      <button type="button" aria-label="Próximo mês" className="grid h-9 w-9 place-items-center rounded-lg text-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-30" disabled={props.mes >= mesAtual()} onClick={() => props.aoMudar(somarMeses(props.mes, 1))}>›</button>
     </div>
   );
 }
 
 function Cabecalho(props: { titulo: string; children?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className="flex flex-col gap-4 border-b border-neutral-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h2 className="text-xl font-semibold">{props.titulo}</h2>
-        <div className="mt-2 h-0.5 w-8 bg-red-600" />
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-red-600">Gestão administrativa</p>
+        <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">{props.titulo}</h2>
       </div>
       {props.children}
     </header>
@@ -89,49 +88,25 @@ function Cabecalho(props: { titulo: string; children?: ReactNode }) {
 
 function Indicador(props: { titulo: string; valor: string; detalhe?: string; alerta?: boolean }) {
   return (
-    <div className={`border border-t-2 border-neutral-200 p-4 ${props.alerta ? "border-t-red-600" : "border-t-black"}`}>
-      <p className="text-xs uppercase text-neutral-500">{props.titulo}</p>
-      <p className={`mt-1 text-2xl font-semibold ${props.alerta ? "text-red-600" : ""}`}>{props.valor}</p>
-      {props.detalhe && (
-        <p className={`mt-1 text-xs ${props.alerta ? "text-red-600" : "text-neutral-500"}`}>{props.detalhe}</p>
-      )}
+    <div className={`min-w-0 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm transition hover:shadow-md ${props.alerta ? "border-l-4 border-l-red-500" : "border-l-4 border-l-neutral-900"}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">{props.titulo}</p>
+      <p className={`mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums sm:text-[1.7rem] ${props.alerta ? "text-red-600" : "text-neutral-950"}`}>{props.valor}</p>
+      {props.detalhe && <p className={`mt-1.5 text-xs leading-relaxed ${props.alerta ? "text-red-600" : "text-neutral-500"}`}>{props.detalhe}</p>}
     </div>
   );
 }
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 border border-neutral-200 p-4">
-      <h3 className="mb-3 border-b border-black pb-2 text-xs font-medium uppercase">{titulo}</h3>
+    <div className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+      <h3 className="mb-4 flex items-center gap-2 border-b border-neutral-100 pb-3 text-xs font-semibold uppercase tracking-[0.12em] text-neutral-700"><span className="h-4 w-1 rounded-full bg-red-600" />{titulo}</h3>
       {children}
     </div>
   );
 }
 
-function Barras({ itens }: { itens: { rotulo: string; valor: number; texto: string }[] }) {
-  if (itens.length === 0) return <p className="text-sm text-neutral-500">Sem dados ainda.</p>;
-  const maior = Math.max(1, ...itens.map((i) => i.valor));
-  return (
-    <ul className="space-y-3">
-      {itens.map((i) => (
-        <li key={i.rotulo} title={`${i.rotulo}: ${i.texto}`}>
-          <div className="flex justify-between gap-3 text-sm">
-            <span className="truncate">{i.rotulo}</span>
-            <span className="shrink-0 text-neutral-500">{i.texto}</span>
-          </div>
-          <div className="mt-1 h-1.5 bg-neutral-100">
-            <div className="h-full rounded-r bg-neutral-900" style={{ width: `${(i.valor / maior) * 100}%` }} />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Erro({ texto }: { texto: string }) {
-  return texto ? (
-    <p role="alert" className="border-l-2 border-red-600 pl-3 text-sm text-red-600">{texto}</p>
-  ) : null;
+  return texto ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{texto}</p> : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -161,11 +136,11 @@ function ResultadoPainel(props: { ir: (a: Aba) => void }) {
 
   if (!dados) {
     return (
-      <div className="p-6 text-sm">
+      <div className="rounded-xl border border-neutral-200 bg-white p-5 text-sm shadow-sm">
         {erro ? (
           <>
-            <p role="alert" className="mb-2 text-red-600">{erro}</p>
-            <button className="underline" onClick={() => setVersao((v) => v + 1)}>Tentar de novo</button>
+            <p role="alert" className="mb-3 text-red-600">{erro}</p>
+            <button className="font-medium text-neutral-900 underline underline-offset-4 hover:text-red-600" onClick={() => setVersao((v) => v + 1)}>Tentar de novo</button>
           </>
         ) : (
           <p className="text-neutral-500">Carregando resultado...</p>
@@ -175,16 +150,15 @@ function ResultadoPainel(props: { ir: (a: Aba) => void }) {
   }
 
   const { receitas, despesas, alertas } = dados;
-  const maiorSerie = Math.max(1, ...dados.serie.flatMap((s) => [s.receitas, s.despesas]));
-  const colunas = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4";
+  const colunas = "grid grid-cols-1 gap-4 xl:grid-cols-2";
 
   return (
-    <section aria-busy={atualizando} className="w-full min-w-0 space-y-4">
+    <section aria-busy={atualizando} className="w-full space-y-5">
       <Cabecalho titulo="Resultado">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SeletorMes mes={mes} aoMudar={setMes} />
           <button disabled={atualizando} onClick={() => setVersao((v) => v + 1)}
-            className="border border-black px-4 py-2 text-sm hover:bg-black hover:text-white disabled:opacity-50">
+            className="inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50">
             {atualizando ? "Atualizando..." : "Atualizar"}
           </button>
         </div>
@@ -195,26 +169,26 @@ function ResultadoPainel(props: { ir: (a: Aba) => void }) {
       {(alertas.fixas_aguardando > 0 || alertas.parcerias_pendentes.length > 0) && (
         <ul className="space-y-2">
           {alertas.fixas_aguardando > 0 && (
-            <li className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-red-600 bg-neutral-50 px-3 py-2 text-sm">
+            <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-100 border-l-4 border-l-red-500 bg-red-50/70 px-4 py-3 text-sm text-neutral-700">
               <span>
                 {plural(alertas.fixas_aguardando, "despesa fixa aguardando", "despesas fixas aguardando")} validação
                 e ainda não {alertas.fixas_aguardando === 1 ? "entrou" : "entraram"} no resultado.
               </span>
-              <button className="underline" onClick={() => props.ir("despesas")}>Validar agora</button>
+              <button className="shrink-0 font-semibold text-red-700 underline underline-offset-4" onClick={() => props.ir("despesas")}>Validar agora</button>
             </li>
           )}
           {alertas.parcerias_pendentes.length > 0 && (
-            <li className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-red-600 bg-neutral-50 px-3 py-2 text-sm">
+            <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-100 border-l-4 border-l-red-500 bg-red-50/70 px-4 py-3 text-sm text-neutral-700">
               <span>
                 Repasse {alertas.parcerias_pendentes.map((p) => PLATAFORMAS[p] ?? p).join(" e ")} ainda não lançado neste mês.
               </span>
-              <button className="underline" onClick={() => props.ir("parcerias")}>Lançar</button>
+              <button className="shrink-0 font-semibold text-red-700 underline underline-offset-4" onClick={() => props.ir("parcerias")}>Lançar</button>
             </li>
           )}
         </ul>
       )}
 
-      <div className={`grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 ${atualizando ? "opacity-50" : ""}`}>
+      <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 ${atualizando ? "opacity-50" : ""}`}>
         <Indicador titulo="Receitas" valor={reais(receitas.total)}
           detalhe="Mensalidades, eventos, vendas e parcerias" />
         <Indicador titulo="Despesas" valor={reais(despesas.total)}
@@ -224,59 +198,44 @@ function ResultadoPainel(props: { ir: (a: Aba) => void }) {
           alerta={dados.saldo < 0} />
       </div>
 
-      <div className={`${colunas} ${atualizando ? "opacity-50" : ""}`}>
-        <Bloco titulo="Receitas por origem">
-          <Barras itens={[
-            { rotulo: "Mensalidades", valor: receitas.mensalidades, texto: reais(receitas.mensalidades) },
-            { rotulo: "Eventos", valor: receitas.eventos, texto: reais(receitas.eventos) },
-            { rotulo: "Vendas", valor: receitas.vendas, texto: reais(receitas.vendas) },
-            { rotulo: "Parcerias", valor: receitas.parcerias, texto: reais(receitas.parcerias) },
-          ]} />
-          <p className="mt-3 text-xs text-neutral-500">
-            Conta o que foi recebido no mês. Parcerias entram quando você lança o repasse.
-          </p>
+      <div className={`space-y-5 transition-opacity ${atualizando ? "opacity-60" : ""}`}>
+        <Bloco titulo="Receitas, despesas e resultado · últimos 6 meses">
+          <Colunas titulo="Receitas e despesas por mês" destaqueUltimo
+            categorias={dados.serie.map((s) => mesCurto(s.mes))}
+            series={[
+              { nome: "Receitas", cor: "#171717", valores: dados.serie.map((s) => s.receitas) },
+              { nome: "Despesas", cor: "#dc2626", valores: dados.serie.map((s) => s.despesas) },
+            ]}
+            linha={{ nome: "Resultado", cor: "#2563eb", valores: dados.serie.map((s) => s.saldo) }}
+            formato={reais}
+            curto={(n: number) => (Math.abs(n) >= 1000 ? `${n / 1000}k` : String(n))} />
         </Bloco>
 
-        <Bloco titulo="Despesas por categoria">
-          <Barras itens={despesas.por_categoria.map((c) => ({
-            rotulo: CATEGORIAS[c.categoria] ?? c.categoria,
-            valor: c.valor,
-            texto: reais(c.valor),
-          }))} />
-          {despesas.total > 0 && (
-            <p className="mt-3 text-xs text-neutral-500">
-              Fixas: {reais(despesas.fixas)} · Pontuais: {reais(despesas.pontuais)}
+        <div className={colunas}>
+          <Bloco titulo="Receitas por origem">
+            <Faixa itens={[
+              { rotulo: "Mensalidades", valor: receitas.mensalidades, texto: reais(receitas.mensalidades) },
+              { rotulo: "Eventos", valor: receitas.eventos, texto: reais(receitas.eventos) },
+              { rotulo: "Vendas", valor: receitas.vendas, texto: reais(receitas.vendas) },
+              { rotulo: "Parcerias", valor: receitas.parcerias, texto: reais(receitas.parcerias) },
+            ]} vazio="Nenhuma receita neste mês." />
+            <p className="mt-4 rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-500">
+              Conta o que foi recebido no mês. Parcerias entram quando você lança o repasse.
             </p>
-          )}
-        </Bloco>
+          </Bloco>
 
-        <Bloco titulo="Últimos 6 meses">
-          <ul className="space-y-3">
-            {dados.serie.map((s) => (
-              <li key={s.mes} title={`${nomeMes(s.mes)}: receitas ${reais(s.receitas)}, despesas ${reais(s.despesas)}`}>
-                <div className="flex justify-between gap-3 text-sm">
-                  <span className="capitalize">{mesCurto(s.mes)}</span>
-                  <span className={s.saldo < 0 ? "text-red-600" : "text-neutral-500"}>
-                    {s.saldo < 0 ? "−" : ""}{reais(Math.abs(s.saldo))}
-                  </span>
-                </div>
-                <div className="mt-1 space-y-0.5">
-                  <div className="h-1.5 bg-neutral-100">
-                    <div className="h-full rounded-r bg-neutral-900" style={{ width: `${(s.receitas / maiorSerie) * 100}%` }} />
-                  </div>
-                  <div className="h-1.5 bg-neutral-100">
-                    <div className="h-full rounded-r bg-red-600" style={{ width: `${(s.despesas / maiorSerie) * 100}%` }} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 flex gap-4 text-xs text-neutral-500">
-            <span><span className="mr-1 inline-block size-2 bg-neutral-900" />Receitas</span>
-            <span><span className="mr-1 inline-block size-2 bg-red-600" />Despesas</span>
-            <span>Número: resultado</span>
-          </p>
-        </Bloco>
+          <Bloco titulo="Despesas por categoria">
+            <Rosca centro={reais(despesas.total)} legenda="no mês" vazio="Nenhuma despesa validada neste mês."
+              itens={despesas.por_categoria.map((c) => ({
+                rotulo: CATEGORIAS[c.categoria] ?? c.categoria, valor: c.valor, texto: reais(c.valor),
+              }))} />
+            {despesas.total > 0 && (
+              <p className="mt-4 rounded-lg bg-neutral-50 px-3 py-2 text-xs leading-relaxed text-neutral-500">
+                Fixas: {reais(despesas.fixas)} · Pontuais: {reais(despesas.pontuais)}
+              </p>
+            )}
+          </Bloco>
+        </div>
       </div>
     </section>
   );
@@ -299,62 +258,84 @@ function CartaoPlataforma(props: {
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
+    const valorNumerico = Number(valor);
+    if (!Number.isFinite(valorNumerico) || valorNumerico < 0 || valor.trim() === "") {
+      setErro("Informe um valor válido para o repasse.");
+      return;
+    }
+
     setOcupado(true);
     setErro("");
-    const { error } = await supabase.rpc("salvar_repasse", {
-      p_mes: props.mes, p_plataforma: props.plataforma,
-      p_valor: Number(valor), p_observacao: obs || undefined,
-    });
-    setOcupado(false);
-    if (error) return setErro(error.message);
-    setEditando(false);
-    props.aoMudar();
+    try {
+      const { error } = await supabase.rpc("salvar_repasse", {
+        p_mes: props.mes, p_plataforma: props.plataforma,
+        p_valor: valorNumerico, p_observacao: obs.trim() || undefined,
+      });
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+      setEditando(false);
+      props.aoMudar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível salvar o repasse.");
+    } finally {
+      setOcupado(false);
+    }
   }
 
   async function remover() {
-    if (!lancado || !window.confirm(`Remover o lançamento de ${nome}?`)) return;
+    if (!lancado || ocupado || !window.confirm(`Remover o lançamento de ${nome}?`)) return;
     setOcupado(true);
     setErro("");
-    const { error } = await supabase.rpc("excluir_repasse", { p_id: lancado.id });
-    setOcupado(false);
-    if (error) return setErro(error.message);
-    setValor("");
-    setObs("");
-    setEditando(true);
-    props.aoMudar();
+    try {
+      const { error } = await supabase.rpc("excluir_repasse", { p_id: lancado.id });
+      if (error) {
+        setErro(error.message);
+        return;
+      }
+      setValor("");
+      setObs("");
+      setEditando(true);
+      props.aoMudar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível remover o repasse.");
+    } finally {
+      setOcupado(false);
+    }
   }
 
   return (
-    <div className={`border border-t-2 border-neutral-200 p-4 ${lancado ? "border-t-black" : "border-t-red-600"}`}>
+    <div className={`rounded-xl border border-neutral-200 bg-white p-4 shadow-sm ${lancado ? "border-t-4 border-t-neutral-900" : "border-t-4 border-t-red-500"}`}>
       <p className="text-xs uppercase text-neutral-500">{nome}</p>
       {!editando && lancado ? (
         <>
-          <p className="mt-1 text-2xl font-semibold">{reais(lancado.valor)}</p>
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-neutral-950">{reais(lancado.valor)}</p>
           {lancado.observacao && <p className="mt-1 break-words text-xs text-neutral-500">{lancado.observacao}</p>}
-          <div className="mt-3 flex gap-4 text-sm">
-            <button className="underline" onClick={() => setEditando(true)}>Corrigir</button>
-            <button className="text-red-600 hover:underline" disabled={ocupado} onClick={remover}>Remover</button>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <button className="font-medium text-neutral-700 underline underline-offset-4 hover:text-red-600 disabled:opacity-50" disabled={ocupado} onClick={() => setEditando(true)}>Corrigir</button>
+            <button className="font-medium text-red-600 hover:underline" disabled={ocupado} onClick={remover}>Remover</button>
           </div>
         </>
       ) : (
-        <form onSubmit={salvar} className="mt-1 space-y-3">
-          <label className="block text-xs font-medium uppercase">
+        <form onSubmit={salvar} className="mt-3 space-y-3">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Valor recebido (R$)
             <input type="number" min="0" step="0.01" required value={valor} className={CAMPO}
               aria-label={`Valor de ${nome}`} onChange={(e) => setValor(e.target.value)} />
           </label>
-          <label className="block text-xs font-medium uppercase">
+          <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Observação
             <input maxLength={500} value={obs} className={`${CAMPO} normal-case`}
               placeholder="Ex.: conforme o portal da empresa"
               aria-label={`Observação de ${nome}`} onChange={(e) => setObs(e.target.value)} />
           </label>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button disabled={ocupado} className={BOTAO_PRETO} aria-label={`${lancado ? "Salvar" : "Lançar"} ${nome}`}>
               {ocupado ? "Salvando..." : lancado ? "Salvar" : "Lançar"}
             </button>
             {lancado && (
-              <button type="button" className="text-sm" onClick={() => {
+              <button type="button" className="text-sm font-medium text-neutral-600 hover:text-red-600 disabled:opacity-50" disabled={ocupado} onClick={() => {
                 setEditando(false); setValor(String(lancado.valor)); setObs(lancado.observacao ?? "");
               }}>
                 Cancelar
@@ -373,53 +354,85 @@ function ParceriasPainel() {
   const [dados, setDados] = useState<Parcerias | null>(null);
   const [versao, setVersao] = useState(0);
   const [erro, setErro] = useState("");
+  const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     let ignorar = false;
-    setDados(null);
-    supabase.rpc("painel_parcerias", { p_mes: mes }).then(({ data, error }) => {
-      if (ignorar) return;
-      if (error) return setErro(error.message);
+
+    const carregar = async () => {
+      setCarregando(true);
       setErro("");
-      setDados(data as unknown as Parcerias);
-    });
+
+      try {
+        const { data, error } = await supabase.rpc("painel_parcerias", { p_mes: mes });
+        if (ignorar) return;
+
+        if (error) {
+          setErro(error.message);
+          setDados(null);
+        } else {
+          setDados(data as unknown as Parcerias);
+        }
+      } catch (e: unknown) {
+        if (ignorar) return;
+        setErro(e instanceof Error ? e.message : "Não foi possível carregar as parcerias.");
+        setDados(null);
+      } finally {
+        if (!ignorar) setCarregando(false);
+      }
+    };
+
+    void carregar();
+
     return () => {
       ignorar = true;
     };
   }, [mes, versao]);
 
   return (
-    <section className="w-full min-w-0 space-y-4">
+    <section aria-busy={carregando} className="w-full space-y-5">
       <Cabecalho titulo="Parcerias">
         <SeletorMes mes={mes} aoMudar={setMes} />
       </Cabecalho>
-      <p className="text-sm text-neutral-500">
+      <p className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm leading-relaxed text-neutral-600">
         No fim do mês, lance quanto cada plataforma repassou, conforme o portal da empresa.
         Lançar de novo no mesmo mês corrige o valor. Entra no resultado do mês escolhido.
       </p>
       <Erro texto={erro} />
 
       {!dados ? (
-        !erro && <p className="text-sm text-neutral-500">Carregando...</p>
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 text-sm shadow-sm" aria-live="polite">
+          {erro ? (
+            <div className="space-y-3">
+              <p className="text-red-700" role="alert">{erro}</p>
+              <button type="button" onClick={() => setVersao((v) => v + 1)}
+                className="font-semibold text-neutral-900 underline underline-offset-4 hover:text-red-600">
+                Tentar novamente
+              </button>
+            </div>
+          ) : (
+            <p className="text-neutral-500">{carregando ? "Carregando parcerias..." : "Nenhum dado disponível."}</p>
+          )}
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {Object.keys(PLATAFORMAS).map((p) => (
-              <CartaoPlataforma key={`${mes}-${p}-${dados.repasses.find((r) => r.plataforma === p)?.valor ?? "novo"}`}
+              <CartaoPlataforma key={`${mes}-${p}-${dados.repasses.find((r) => r.plataforma === p)?.id ?? "novo"}-${dados.repasses.find((r) => r.plataforma === p)?.valor ?? ""}-${dados.repasses.find((r) => r.plataforma === p)?.observacao ?? ""}`}
                 mes={mes} plataforma={p}
                 lancado={dados.repasses.find((r) => r.plataforma === p)}
                 aoMudar={() => setVersao((v) => v + 1)} />
             ))}
           </div>
 
-          <div>
-            <h3 className="border-b border-black pb-2 text-xs font-medium uppercase">Últimos lançamentos</h3>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 className="mb-3 border-b border-neutral-100 pb-3 text-xs font-semibold uppercase tracking-[0.12em] text-neutral-700">Últimos lançamentos</h3>
             {dados.historico.length === 0 ? (
-              <p className="py-3 text-sm text-neutral-500">Nenhum repasse lançado ainda.</p>
+              <p className="py-5 text-sm text-neutral-500">Nenhum repasse lançado ainda.</p>
             ) : (
-              <table className="w-full text-sm">
+              <div className="w-full overflow-x-auto"><table className="w-full min-w-[520px] text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase text-neutral-500">
+                  <tr className="text-left text-[11px] uppercase tracking-wide text-neutral-500">
                     <th className="py-2 font-medium">Mês</th>
                     <th className="py-2 text-right font-medium">Wellhub</th>
                     <th className="py-2 text-right font-medium">TotalPass</th>
@@ -428,15 +441,15 @@ function ParceriasPainel() {
                 </thead>
                 <tbody>
                   {dados.historico.map((h) => (
-                    <tr key={h.mes} className="border-t border-neutral-200">
-                      <td className="py-2">{mesBr(h.mes)}</td>
-                      <td className="py-2 text-right">{h.wellhub === null ? "-" : reais(h.wellhub)}</td>
-                      <td className="py-2 text-right">{h.totalpass === null ? "-" : reais(h.totalpass)}</td>
-                      <td className="py-2 text-right font-semibold">{reais(h.total)}</td>
+                    <tr key={h.mes} className="border-t border-neutral-100">
+                      <td className="py-3">{mesBr(h.mes)}</td>
+                      <td className="py-3 text-right tabular-nums">{h.wellhub === null ? "-" : reais(h.wellhub)}</td>
+                      <td className="py-3 text-right tabular-nums">{h.totalpass === null ? "-" : reais(h.totalpass)}</td>
+                      <td className="py-3 text-right font-semibold tabular-nums text-neutral-950">{reais(h.total)}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
         </>
@@ -452,11 +465,11 @@ export default function DashboardAdmin() {
   const [aba, setAba] = useState<Aba>("geral");
 
   return (
-    <div className="w-full space-y-2">
-      <nav aria-label="Seções do dashboard" className="flex flex-wrap gap-2">
+    <div className="w-full min-w-0 space-y-5">
+      <nav aria-label="Seções do dashboard" className="flex gap-4">
         {ABAS.map(([k, rotulo]) => (
           <button key={k} aria-pressed={aba === k} onClick={() => setAba(k)}
-            className={`border px-3 py-1 text-xs ${aba === k ? "border-black bg-black text-white" : "border-neutral-300 text-neutral-600 hover:border-red-600"
+            className={`shrink-0 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${aba === k ? "bg-neutral-950 text-white shadow-sm" : "text-neutral-600 hover:bg-white hover:text-neutral-950"
               }`}>
             {rotulo}
           </button>

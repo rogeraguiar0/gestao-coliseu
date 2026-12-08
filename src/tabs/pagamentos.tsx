@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu clie
 
 type Plano = {
   nome: string; duracao_meses: number; valor_credito: number; valor_a_vista: number;
+  parceiro?: string | null; nivel?: string | null;
 };
 type Periodo = {
   inicio: string; fim: string; plano: string; meses: number;
@@ -56,7 +57,7 @@ const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
 const reais = (v: number) =>
-  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const br = (data: string) => data.split("-").reverse().join("/");
 const dois = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
@@ -122,7 +123,7 @@ function Modal(props: {
       onClick={(e) => {
         if (e.target === ref.current && props.fecharNoFundo) props.aoFechar();
       }}>
-      <div className="max-h-[85vh] overflow-y-auto p-4">{props.children}</div>
+      <div className="max-h-[85vh] overflow-y-auto p-6">{props.children}</div>
     </dialog>
   );
 }
@@ -131,7 +132,7 @@ function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs uppercase text-neutral-500">{rotulo}</dt>
-      <dd className="wrap-break-word text-sm">{children}</dd>
+      <dd className="break-words text-sm">{children}</dd>
     </div>
   );
 }
@@ -308,7 +309,7 @@ export default function PagamentosTab() {
         <header className="flex items-start justify-between gap-4 border-b border-black pb-3">
           <div className="min-w-0">
             <p className="text-xs uppercase text-neutral-500">Receber pagamento</p>
-            <h3 className="wrap-break-word text-xl font-semibold">{aluno.nome}</h3>
+            <h3 className="break-words text-xl font-semibold">{aluno.nome}</h3>
           </div>
           <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}
             className="px-2 text-2xl leading-none hover:text-red-600">
@@ -531,7 +532,7 @@ export default function PagamentosTab() {
             <p className="text-xs uppercase text-neutral-500">
               Pagamento{item.estornado ? " estornado" : ""}
             </p>
-            <h3 className="wrap-break-word text-xl font-semibold">{item.aluno}</h3>
+            <h3 className="break-words text-xl font-semibold">{item.aluno}</h3>
           </div>
           <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}
             className="px-2 text-2xl leading-none hover:text-red-600">
@@ -600,7 +601,7 @@ export default function PagamentosTab() {
   }
 
   return (
-    <section className="w-full min-w-0">
+    <section className="w-full min-w-0 bg-white p-6 text-black">
       <header className="mb-6">
         <h2 className="text-xl font-semibold">Pagamentos</h2>
         <div className="mt-2 h-0.5 w-8 bg-red-600" />
@@ -629,8 +630,8 @@ export default function PagamentosTab() {
           <button key={id} aria-pressed={consulta.visao === id}
             onClick={() => setConsulta((c) => ({ ...c, visao: id, pagina: 1 }))}
             className={`border px-3 py-1 text-xs ${consulta.visao === id
-              ? "border-black bg-black text-white"
-              : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                ? "border-black bg-black text-white"
+                : "border-neutral-300 text-neutral-600 hover:border-red-600"
               }`}>
             {nome}
           </button>
@@ -644,7 +645,8 @@ export default function PagamentosTab() {
         className={`border-t border-black ${atualizando ? "opacity-50" : ""}`}>
         {!emLancamentos && painel.alunos.map((a) => {
           const aberto = a.periodos[0];
-          const quitado = !aberto && a.vigente;
+          const parceiro = !aberto && !!a.plano?.parceiro;
+          const quitado = !aberto && a.vigente && !parceiro;
           // sem período em aberto, mostra a prévia do próximo pelo plano atual
           const total = aberto?.total ?? a.plano?.valor_credito;
           const meses = aberto?.meses ?? a.plano?.duracao_meses;
@@ -653,13 +655,15 @@ export default function PagamentosTab() {
             <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 py-3 sm:flex-nowrap">
               <div className={`w-full min-w-0 border-l-2 pl-3 sm:w-auto sm:flex-1 ${pendente ? "border-red-600" : "border-black"
                 }`}>
-                <p className="wrap-break-word text-sm font-medium sm:truncate">{a.nome}</p>
+                <p className="break-words text-sm font-medium sm:truncate">{a.nome}</p>
                 <p className="truncate text-xs text-neutral-500">
                   {aberto?.plano ?? a.plano?.nome ?? "Sem plano"}
                 </p>
                 <p className="text-xs text-neutral-400">
                   {a.atrasado > 0 ? (
                     <span className="text-red-600">Em atraso: {reais(a.atrasado)}</span>
+                  ) : parceiro ? (
+                    `Aluno parceiro${a.plano?.nivel ? ` · ${a.plano.nivel}` : ""} · não paga direto`
                   ) : aberto ? (
                     `Período até ${br(aberto.fim)}`
                   ) : a.coberto_ate ? (
@@ -669,7 +673,7 @@ export default function PagamentosTab() {
                   )}
                 </p>
               </div>
-              {total !== undefined && meses !== undefined && (
+              {!parceiro && total !== undefined && meses !== undefined && (
                 <div className="shrink-0 pl-3.5 sm:pl-0 sm:text-right">
                   <p className="text-sm font-semibold">
                     {reais(centavos(total / meses))}
@@ -685,10 +689,16 @@ export default function PagamentosTab() {
                   )}
                 </div>
               )}
-              <button disabled={ocupado} onClick={() => receber(a)}
-                className="ml-auto shrink-0 border border-black px-4 py-2 text-sm hover:bg-black hover:text-white sm:ml-0 sm:px-3 sm:py-1">
-                Receber
-              </button>
+              {parceiro ? (
+                <span className="ml-auto shrink-0 border border-neutral-300 px-3 py-1 text-xs text-neutral-500 sm:ml-0">
+                  Parceiro
+                </span>
+              ) : (
+                <button disabled={ocupado} onClick={() => receber(a)}
+                  className="ml-auto shrink-0 border border-black px-4 py-2 text-sm hover:bg-black hover:text-white sm:ml-0 sm:px-3 sm:py-1">
+                  Receber
+                </button>
+              )}
             </li>
           );
         })}

@@ -11,6 +11,9 @@ type Plano = {
   valor_a_vista: number;
   mensal_credito: number;
   ativo: boolean;
+  vezes_semana: number | null; // 2, 3 ou 6 (só no mensal)
+  parceiro: string | null; // wellhub | totalpass
+  nivel: string | null;
 };
 
 // no formulário os números ficam como texto enquanto são digitados
@@ -22,36 +25,42 @@ type Formulario = {
   duracao: string;
   credito: string;
   vista: string;
+  vezes: string; // "" = sem limite
+  parceiro: string; // "" = plano normal
+  nivel: string;
   ativo: boolean;
 };
 
 const NOVO: Formulario = {
-  id: null, nome: "", funcional: false, artes: "1", duracao: "1", credito: "", vista: "", ativo: true,
+  id: null, nome: "", funcional: false, artes: "1", duracao: "1", credito: "", vista: "", vezes: "", parceiro: "", nivel: "", ativo: true,
 };
 const PERIODOS: Record<number, string> = {
   1: "Mensal", 3: "Trimestral", 6: "Semestral", 12: "Anual",
 };
+const PARCEIROS: Record<string, string> = { wellhub: "Wellhub", totalpass: "TotalPass" };
 const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
 const reais = (v: number) =>
-  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const artesTexto = (n: number) => `${n} ${n === 1 ? "arte marcial" : "artes marciais"}`;
 
 // o que o plano inclui
 function composicao(p: Plano) {
+  if (p.parceiro) return `Parceiro ${PARCEIROS[p.parceiro]}`;
   if (p.inclui_funcional) {
     if (p.qtd_artes === null) return "Livre · todas as modalidades";
     return p.qtd_artes === 0 ? "Funcional" : `Funcional + ${artesTexto(p.qtd_artes)}`;
   }
   return p.qtd_artes === null ? "Todas as artes marciais" : artesTexto(p.qtd_artes);
 }
-const ordem = (p: Plano) => (p.qtd_artes ?? 99) * 2 + (p.inclui_funcional ? 1 : 0);
+const ordem = (p: Plano) =>
+  (p.parceiro ? 1000 : 0) + (p.qtd_artes ?? 99) * 2 + (p.inclui_funcional ? 1 : 0);
 
 function mensagem(m: string) {
   if (m.includes("planos_ativo_unico"))
-    return "Já existe um plano ativo com essa composição e período.";
+    return "Já existe um plano ativo com essa composição, período e frequência.";
   if (m.includes("planos_composicao"))
     return "Inclua o Funcional ou ao menos uma arte marcial.";
   if (m.includes("planos_check"))
@@ -66,12 +75,13 @@ export default function PlanosTab() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState("");
+  const [verInativos, setVerInativos] = useState(false);
 
   async function carregar() {
     const { data, error } = await supabase
       .from("planos")
       .select(
-        "id, nome, inclui_funcional, qtd_artes, duracao_meses, valor_credito, valor_a_vista, mensal_credito, ativo"
+        "id, nome, inclui_funcional, qtd_artes, duracao_meses, valor_credito, valor_a_vista, mensal_credito, ativo, vezes_semana, parceiro, nivel"
       )
       .order("ativo", { ascending: false })
       .order("duracao_meses");
@@ -100,13 +110,16 @@ export default function PlanosTab() {
       duracao: String(p.duracao_meses),
       credito: String(p.valor_credito),
       vista: String(p.valor_a_vista),
+      vezes: p.vezes_semana?.toString() ?? "",
+      parceiro: p.parceiro ?? "",
+      nivel: p.nivel ?? "",
       ativo: p.ativo,
     });
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    if (Number(form.vista) > Number(form.credito))
+    if (!form.parceiro && Number(form.vista) > Number(form.credito))
       return setErro("O valor à vista não pode ser maior que o do crédito.");
     if (!form.funcional && form.artes === "0")
       return setErro("Inclua o Funcional ou ao menos uma arte marcial.");
@@ -119,8 +132,11 @@ export default function PlanosTab() {
       p_inclui_funcional: form.funcional,
       p_qtd_artes: form.artes === "todas" ? undefined : Number(form.artes),
       p_duracao_meses: Number(form.duracao),
-      p_valor_credito: Number(form.credito),
-      p_valor_a_vista: Number(form.vista),
+      p_valor_credito: Number(form.credito || 0),
+      p_valor_a_vista: Number(form.vista || 0),
+      p_vezes_semana: form.parceiro || form.duracao !== "1" || !form.vezes ? undefined : Number(form.vezes),
+      p_parceiro: form.parceiro || undefined,
+      p_nivel: form.parceiro ? form.nivel.trim() || undefined : undefined,
       p_ativo: form.ativo,
     });
 
@@ -160,10 +176,18 @@ export default function PlanosTab() {
   }
 
   // um grupo por composição: Funcional primeiro, Livre no fim
-  const grupos = [...new Set([...planos].sort((a, b) => ordem(a) - ordem(b)).map(composicao))];
+  const inativos = planos.filter((p) => !p.ativo).length;
+  const visiveis = planos.filter((p) => p.ativo || verInativos);
+  const grupos = [...new Set([...visiveis].sort((a, b) => ordem(a) - ordem(b)).map(composicao))];
+  const dentroDoGrupo = (grupo: string) =>
+    visiveis
+      .filter((p) => composicao(p) === grupo)
+      .sort((a, b) =>
+        Number(b.ativo) - Number(a.ativo) || a.duracao_meses - b.duracao_meses ||
+        (b.vezes_semana ?? 99) - (a.vezes_semana ?? 99));
 
   if (carregando) {
-    return <p className="text-sm text-neutral-500">Carregando planos...</p>;
+    return <p className="p-6 text-sm text-neutral-500">Carregando planos...</p>;
   }
 
   return (
@@ -207,6 +231,16 @@ export default function PlanosTab() {
             Inclui Funcional
           </label>
 
+          <label className="block text-xs font-medium uppercase">
+            Plano de parceiro
+            <select value={form.parceiro} className={CAMPO}
+              onChange={(e) => setForm({ ...form, parceiro: e.target.value })}>
+              <option value="">Não (plano pago pelo aluno)</option>
+              <option value="wellhub">Wellhub</option>
+              <option value="totalpass">TotalPass</option>
+            </select>
+          </label>
+
           <div className="grid grid-cols-2 gap-4">
             <label className="text-xs font-medium uppercase">
               Artes marciais
@@ -221,30 +255,65 @@ export default function PlanosTab() {
               </select>
             </label>
 
-            <label className="text-xs font-medium uppercase">
-              Período
-              <select value={form.duracao} className={CAMPO}
-                onChange={(e) => setForm({ ...form, duracao: e.target.value })}>
-                {Object.entries(PERIODOS).map(([meses, nome]) => (
-                  <option key={meses} value={meses}>{nome}</option>
-                ))}
-              </select>
-            </label>
+            {form.parceiro ? (
+              <label className="text-xs font-medium uppercase">
+                Nível na plataforma
+                <input value={form.nivel} className={CAMPO} placeholder="Ex.: Basic+, Silver"
+                  onChange={(e) => setForm({ ...form, nivel: e.target.value })} />
+              </label>
+            ) : (
+              <>
+                <label className="text-xs font-medium uppercase">
+                  Período
+                  <select value={form.duracao} className={CAMPO}
+                    onChange={(e) =>
+                      setForm({
+                        ...form, duracao: e.target.value,
+                        vezes: e.target.value === "1" ? form.vezes : ""
+                      })
+                    }>
+                    {Object.entries(PERIODOS).map(([meses, nome]) => (
+                      <option key={meses} value={meses}>{nome}</option>
+                    ))}
+                  </select>
+                </label>
 
-            <label className="text-xs font-medium uppercase">
-              Total no crédito (R$)
-              <input type="number" required min="0.01" step="0.01" value={form.credito}
-                className={CAMPO}
-                onChange={(e) => setForm({ ...form, credito: e.target.value })} />
-            </label>
+                {form.duracao === "1" && (
+                  <label className="text-xs font-medium uppercase">
+                    Frequência por semana
+                    <select value={form.vezes} className={CAMPO}
+                      onChange={(e) => setForm({ ...form, vezes: e.target.value })}>
+                      <option value="">Sem limite</option>
+                      <option value="6">6x</option>
+                      <option value="3">3x</option>
+                      <option value="2">2x</option>
+                    </select>
+                  </label>
+                )}
 
-            <label className="text-xs font-medium uppercase">
-              Total à vista (R$)
-              <input type="number" required min="0.01" step="0.01" value={form.vista}
-                className={CAMPO}
-                onChange={(e) => setForm({ ...form, vista: e.target.value })} />
-            </label>
+                <label className="text-xs font-medium uppercase">
+                  Total no crédito (R$)
+                  <input type="number" required min="0.01" step="0.01" value={form.credito}
+                    className={CAMPO}
+                    onChange={(e) => setForm({ ...form, credito: e.target.value })} />
+                </label>
+
+                <label className="text-xs font-medium uppercase">
+                  Total à vista (R$)
+                  <input type="number" required min="0.01" step="0.01" value={form.vista}
+                    className={CAMPO}
+                    onChange={(e) => setForm({ ...form, vista: e.target.value })} />
+                </label>
+              </>
+            )}
           </div>
+
+          {form.parceiro && (
+            <p className="text-xs text-neutral-600">
+              Plano de parceiro não tem valor: o aluno não paga a mensalidade direto na
+              academia e nunca aparece como pendente.
+            </p>
+          )}
 
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={form.ativo} className="accent-red-600"
@@ -272,7 +341,14 @@ export default function PlanosTab() {
         </form>
       )}
 
-      {planos.length === 0 ? (
+      {inativos > 0 && (
+        <button type="button" onClick={() => setVerInativos(!verInativos)}
+          className="mb-4 text-xs text-neutral-500 hover:text-black hover:underline">
+          {verInativos ? "Ocultar planos desativados" : `Mostrar planos desativados (${inativos})`}
+        </button>
+      )}
+
+      {visiveis.length === 0 ? (
         <p className="text-sm text-neutral-500">Nenhum plano cadastrado.</p>
       ) : (
         <div className="space-y-8">
@@ -282,35 +358,46 @@ export default function PlanosTab() {
                 {grupo}
               </h3>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
-                {planos
-                  .filter((p) => composicao(p) === grupo)
+                {dentroDoGrupo(grupo)
                   .map((p) => (
                     <li key={p.id}
                       className={`flex flex-col border border-t-2 p-4 ${p.ativo
-                        ? "border-neutral-200 border-t-red-600"
-                        : "border-neutral-200 border-t-neutral-300 text-neutral-400"
+                          ? "border-neutral-200 border-t-red-600"
+                          : "border-neutral-200 border-t-neutral-300 text-neutral-400"
                         }`}>
                       <p className="text-xs uppercase text-neutral-500">
-                        {PERIODOS[p.duracao_meses]}
+                        {p.parceiro
+                          ? `Parceiro${p.nivel ? ` · ${p.nivel}` : ""}`
+                          : `${PERIODOS[p.duracao_meses]}${p.vezes_semana ? ` · ${p.vezes_semana}x por semana` : ""}`}
                         {!p.ativo && " · Inativo"}
                       </p>
                       <h4 className="mt-1 text-sm font-semibold">{p.nome}</h4>
 
-                      <p className="mt-4 text-2xl font-semibold">
-                        {reais(p.mensal_credito)}
-                        <span className="text-xs font-normal text-neutral-500">/mês</span>
-                      </p>
+                      {p.parceiro ? (
+                        <p className="mb-4 mt-4 text-sm text-neutral-500">
+                          Sem mensalidade: o aluno não paga direto na academia.
+                        </p>
+                      ) : (
+                        <>
+                          <p className="mt-4 text-2xl font-semibold">
+                            {reais(p.mensal_credito)}
+                            <span className="text-xs font-normal text-neutral-500">/mês</span>
+                          </p>
 
-                      <dl className="mb-4 mt-3 space-y-1 text-sm">
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-neutral-500">Total no crédito</dt>
-                          <dd>{reais(p.valor_credito)}</dd>
-                        </div>
-                        <div className="flex justify-between gap-2">
-                          <dt className="text-neutral-500">Total à vista</dt>
-                          <dd>{reais(p.valor_a_vista)}</dd>
-                        </div>
-                      </dl>
+                          <dl className="mb-4 mt-3 space-y-1 text-sm">
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-neutral-500">Total no crédito</dt>
+                              <dd>{reais(p.valor_credito)}</dd>
+                            </div>
+                            {p.valor_a_vista !== p.valor_credito && (
+                              <div className="flex justify-between gap-2">
+                                <dt className="text-neutral-500">Total à vista</dt>
+                                <dd>{reais(p.valor_a_vista)}</dd>
+                              </div>
+                            )}
+                          </dl>
+                        </>
+                      )}
 
                       <div className="mt-auto flex justify-end gap-4 border-t border-neutral-200 pt-3 text-sm">
                         <button disabled={ocupado} className="text-black hover:underline"

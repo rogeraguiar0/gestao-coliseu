@@ -37,9 +37,9 @@ const CATEGORIAS: Record<string, string> = {
   outros: "Outros",
 };
 const CAMPO =
-  "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
+  "mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-red-500 focus:ring-2 focus:ring-red-500/10";
 const BOTAO_PRETO =
-  "bg-black px-4 py-2 text-sm text-white hover:bg-red-600 disabled:opacity-50";
+  "inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50";
 
 const reais = (v: number) =>
   v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -75,27 +75,27 @@ function Modal(props: { titulo: string; aoFechar: () => void; children: ReactNod
 
   return (
     <dialog ref={ref} aria-label={props.titulo}
-      className="m-auto w-[min(560px,calc(100%-2rem))] border border-t-2 border-black border-t-red-600 bg-white p-0 text-black backdrop:bg-black/40"
+      className="m-auto w-[min(600px,calc(100%-2rem))] rounded-2xl border border-neutral-200 border-t-4 border-t-red-600 bg-white p-0 text-neutral-950 shadow-2xl backdrop:bg-black/50"
       onCancel={(e) => { e.preventDefault(); props.aoFechar(); }}>
-      <div className="flex max-h-[85vh] flex-col p-4">{props.children}</div>
+      <div className="flex max-h-[88vh] flex-col p-5 sm:p-6">{props.children}</div>
     </dialog>
   );
 }
 
 function Erro({ texto }: { texto: string }) {
   return texto ? (
-    <p role="alert" className="mb-4 border-l-2 border-red-600 pl-3 text-sm text-red-600">{texto}</p>
+    <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{texto}</p>
   ) : null;
 }
 
 function SeletorMes(props: { mes: string; aoMudar: (m: string) => void; adiante?: number }) {
   const limite = somarMeses(mesAtual(), props.adiante ?? 0);
   return (
-    <div className="flex items-center gap-1 text-sm">
-      <button type="button" aria-label="Mês anterior" className="px-3 py-1"
+    <div className="inline-flex items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 text-sm shadow-sm">
+      <button type="button" aria-label="Mês anterior" className="grid h-9 w-9 place-items-center rounded-lg text-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-950"
         onClick={() => props.aoMudar(somarMeses(props.mes, -1))}>‹</button>
-      <span className="min-w-32 text-center">{nomeMes(props.mes)}</span>
-      <button type="button" aria-label="Próximo mês" className="px-3 py-1 disabled:opacity-30"
+      <span className="min-w-36 px-2 text-center text-sm font-semibold capitalize text-neutral-800">{nomeMes(props.mes)}</span>
+      <button type="button" aria-label="Próximo mês" className="grid h-9 w-9 place-items-center rounded-lg text-lg text-neutral-600 transition hover:bg-neutral-100 hover:text-neutral-950 disabled:cursor-not-allowed disabled:opacity-30"
         disabled={props.mes >= limite} onClick={() => props.aoMudar(somarMeses(props.mes, 1))}>›</button>
     </div>
   );
@@ -103,9 +103,9 @@ function SeletorMes(props: { mes: string; aoMudar: (m: string) => void; adiante?
 
 function Indicador(props: { titulo: string; valor: string; detalhe?: string; alerta?: boolean }) {
   return (
-    <div className={`border border-t-2 border-neutral-200 p-3 ${props.alerta ? "border-t-red-600" : "border-t-black"}`}>
+    <div className={`min-w-0 rounded-xl border border-neutral-200 bg-white p-4 shadow-sm ${props.alerta ? "border-l-4 border-l-red-500" : "border-l-4 border-l-neutral-900"}`}>
       <p className="text-xs uppercase text-neutral-500">{props.titulo}</p>
-      <p className={`mt-1 text-lg font-semibold sm:text-2xl ${props.alerta ? "text-red-600" : ""}`}>{props.valor}</p>
+      <p className={`mt-2 break-words text-2xl font-semibold tracking-tight tabular-nums sm:text-[1.7rem] ${props.alerta ? "text-red-600" : "text-neutral-950"}`}>{props.valor}</p>
       {props.detalhe && <p className="mt-1 text-xs text-neutral-500">{props.detalhe}</p>}
     </div>
   );
@@ -133,10 +133,10 @@ function LinhaValidar(props: { despesa: Despesa; aoMudar: () => void }) {
   }
 
   return (
-    <li className="border-b border-neutral-200 border-l-2 border-l-red-600 py-3 pl-3">
+    <li className="rounded-xl border border-neutral-200 border-l-4 border-l-red-500 bg-white p-4 shadow-sm">
       <form onSubmit={validar} className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-40">
-          <p className="break-words text-sm font-medium">{d.descricao}</p>
+          <p className="wrap-break-word text-sm font-medium">{d.descricao}</p>
           <p className="text-xs text-neutral-500">
             {CATEGORIAS[d.categoria] ?? d.categoria} · vence {brCurta(d.data)} · previsto {reais(d.valor)}
           </p>
@@ -146,7 +146,7 @@ function LinhaValidar(props: { despesa: Despesa; aoMudar: () => void }) {
           <input type="number" min="0" step="0.01" required value={valor}
             aria-label={`Valor de ${d.descricao}`}
             onChange={(e) => setValor(e.target.value)}
-            className="w-32 border border-neutral-300 px-3 py-2 text-sm text-black outline-none focus:border-black" />
+            className="w-32 rounded-lg border border-neutral-200 px-3 py-2.5 text-sm text-black outline-none focus:border-red-500 focus:ring-2 focus:ring-red-500/10" />
         </label>
         <button disabled={ocupado} className={BOTAO_PRETO} aria-label={`Validar ${d.descricao}`}>
           {ocupado ? "Validando..." : "Validar"}
@@ -214,8 +214,8 @@ function JanelaDespesa(props: {
 
   return (
     <Modal titulo={titulo} aoFechar={props.aoFechar}>
-      <form onSubmit={salvar} className="min-h-0 space-y-4 overflow-y-auto">
-        <h3 className="break-words border-b border-black pb-3 text-xl font-semibold">{titulo}</h3>
+      <form onSubmit={salvar} className="min-h-0 space-y-4 overflow-y-auto pr-1">
+        <h3 className="wrap-break-word border-b border-neutral-200 pb-4 text-xl font-semibold tracking-tight">{titulo}</h3>
 
         {fixa ? (
           <p className="text-sm text-neutral-500">
@@ -223,12 +223,12 @@ function JanelaDespesa(props: {
           </p>
         ) : (
           <>
-            <label className="block text-xs font-medium uppercase">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
               Descrição
               <input autoFocus={novo} required maxLength={120} value={form.descricao} className={CAMPO}
                 onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
             </label>
-            <label className="block text-xs font-medium uppercase">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
               Categoria
               <select value={form.categoria} className={CAMPO}
                 onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
@@ -239,13 +239,13 @@ function JanelaDespesa(props: {
         )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="text-xs font-medium uppercase">
+          <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Valor (R$)
             <input type="number" min="0" step="0.01" required value={form.valor} className={CAMPO}
               onChange={(e) => setForm({ ...form, valor: e.target.value })} />
           </label>
           {!fixa && (
-            <label className="text-xs font-medium uppercase">
+            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
               Data
               <input type="date" required value={form.data} className={CAMPO}
                 onChange={(e) => setForm({ ...form, data: e.target.value })} />
@@ -253,7 +253,7 @@ function JanelaDespesa(props: {
           )}
         </div>
 
-        <label className="block text-xs font-medium uppercase">
+        <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
           Observação
           <textarea rows={2} maxLength={500} value={form.observacao}
             className={`${CAMPO} resize-y normal-case`}
@@ -262,12 +262,12 @@ function JanelaDespesa(props: {
 
         <div className="space-y-3 border-t border-neutral-200 pt-4">
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="accent-red-600" checked={form.pago}
+            <input type="checkbox" className="size-4 rounded border-neutral-300 accent-red-600" checked={form.pago}
               onChange={(e) => setForm({ ...form, pago: e.target.checked })} />
             Já foi paga
           </label>
           {form.pago && (
-            <label className="block text-xs font-medium uppercase sm:w-1/2">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600 sm:w-1/2">
               Data do pagamento
               <input type="date" required max={hoje()} value={form.data_pagamento} className={CAMPO}
                 onChange={(e) => setForm({ ...form, data_pagamento: e.target.value })} />
@@ -340,15 +340,15 @@ function JanelaModelo(props: {
 
   return (
     <Modal titulo={titulo} aoFechar={props.aoFechar}>
-      <form onSubmit={salvar} className="min-h-0 space-y-4 overflow-y-auto">
-        <h3 className="border-b border-black pb-3 text-xl font-semibold">{titulo}</h3>
-        <label className="block text-xs font-medium uppercase">
+      <form onSubmit={salvar} className="min-h-0 space-y-4 overflow-y-auto pr-1">
+        <h3 className="border-b border-neutral-200 pb-4 text-xl font-semibold tracking-tight">{titulo}</h3>
+        <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
           Descrição
           <input autoFocus={novo} required maxLength={120} value={form.descricao} className={CAMPO}
             placeholder="Ex.: Aluguel, internet, contador"
             onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
         </label>
-        <label className="block text-xs font-medium uppercase">
+        <label className="block text-xs font-semibold uppercase tracking-wide text-neutral-600">
           Categoria
           <select value={form.categoria} className={CAMPO}
             onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
@@ -356,29 +356,29 @@ function JanelaModelo(props: {
           </select>
         </label>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="text-xs font-medium uppercase">
+          <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Valor previsto (R$)
             <input type="number" min="0" step="0.01" required value={form.valor} className={CAMPO}
               onChange={(e) => setForm({ ...form, valor: e.target.value })} />
           </label>
-          <label className="text-xs font-medium uppercase">
+          <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Dia do vencimento
             <input type="number" min="1" max="28" step="1" required value={form.dia} className={CAMPO}
               onChange={(e) => setForm({ ...form, dia: e.target.value })} />
           </label>
-          <label className="text-xs font-medium uppercase">
+          <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Vale a partir de
             <input type="month" required value={form.inicio} className={CAMPO}
               onChange={(e) => setForm({ ...form, inicio: e.target.value })} />
           </label>
-          <label className="text-xs font-medium uppercase">
+          <label className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
             Vale até (opcional)
             <input type="month" value={form.fim} className={CAMPO}
               onChange={(e) => setForm({ ...form, fim: e.target.value })} />
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="accent-red-600" checked={form.ativa}
+          <input type="checkbox" className="size-4 rounded border-neutral-300 accent-red-600" checked={form.ativa}
             onChange={(e) => setForm({ ...form, ativa: e.target.checked })} />
           Ativa (gera uma previsão por mês)
         </label>
@@ -457,7 +457,7 @@ export default function DespesasAdmin() {
 
   if (!dados) {
     return (
-      <div className="p-6 text-sm">
+      <div className="rounded-xl border border-neutral-200 bg-white p-5 text-sm shadow-sm">
         {erro ? (
           <>
             <p role="alert" className="mb-2 text-red-600">{erro}</p>
@@ -475,11 +475,11 @@ export default function DespesasAdmin() {
   const validadas = dados.despesas.filter((d) => d.validada);
 
   return (
-    <section aria-busy={atualizando} className="w-full space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+    <section aria-busy={atualizando} className="w-full min-w-0 space-y-5">
+      <header className="flex flex-col gap-4 border-b border-neutral-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold">Despesas</h2>
-          <div className="mt-2 h-0.5 w-8 bg-red-600" />
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-red-600">Gestão administrativa</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">Despesas</h2>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {vista === "mes" && <SeletorMes mes={mes} adiante={2} aoMudar={setMes} />}
@@ -509,10 +509,10 @@ export default function DespesasAdmin() {
         </div>
       </header>
 
-      <nav aria-label="Vista das despesas" className="flex gap-2">
+      <nav aria-label="Vista das despesas" className="flex w-full gap-1 rounded-xl border border-neutral-200 bg-neutral-100/80 p-1 sm:w-fit">
         {([["mes", "Do mês"], ["modelos", "Despesas fixas"]] as const).map(([k, rotulo]) => (
           <button key={k} aria-pressed={vista === k} onClick={() => setVista(k)}
-            className={`border px-3 py-1 text-xs ${vista === k ? "border-black bg-black text-white" : "border-neutral-300 text-neutral-600 hover:border-red-600"
+            className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${vista === k ? "bg-neutral-950 text-white shadow-sm" : "text-neutral-600 hover:bg-white hover:text-neutral-950"
               }`}>
             {rotulo}
           </button>
@@ -522,8 +522,8 @@ export default function DespesasAdmin() {
       <Erro texto={erro} />
 
       {vista === "mes" && (
-        <div className={`space-y-6 ${atualizando ? "opacity-50" : ""}`}>
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
+        <div className={`space-y-5 transition-opacity ${atualizando ? "opacity-60" : ""}`}>
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Indicador titulo="Total do mês" valor={reais(resumo.total)} detalhe="Só despesas validadas" />
             <Indicador titulo="Pago" valor={reais(resumo.pago)} />
             <Indicador titulo="A pagar" valor={reais(resumo.a_pagar)} alerta={resumo.a_pagar > 0} />
@@ -534,7 +534,7 @@ export default function DespesasAdmin() {
 
           {aguardando.length > 0 && (
             <div>
-              <h3 className="border-b border-black pb-2 text-xs font-medium uppercase">
+              <h3 className="border-b border-black pb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
                 Aguardando validação
               </h3>
               <p className="mt-2 text-xs text-neutral-500">
@@ -549,22 +549,22 @@ export default function DespesasAdmin() {
           )}
 
           <div>
-            <h3 className="border-b border-black pb-2 text-xs font-medium uppercase">
+            <h3 className="border-b border-black pb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
               Despesas do mês
             </h3>
             <ul>
               {validadas.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-200 sm:flex-nowrap">
+                <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-neutral-100 py-1 last:border-0 sm:flex-nowrap">
                   <button type="button" aria-haspopup="dialog" onClick={() => abrir(d)}
-                    className={`flex min-w-0 flex-1 items-center gap-4 border-l-2 py-3 pl-3 text-left hover:bg-neutral-50 ${d.pago ? "border-black" : "border-red-600"
+                    className={`flex min-w-0 flex-1 items-center gap-4 rounded-lg border-l-4 py-3 pl-3 text-left transition hover:bg-neutral-50 ${d.pago ? "border-neutral-900" : "border-red-500"
                       }`}>
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-sm font-medium">{d.descricao}</span>
+                      <span className="block wrap-break-word text-sm font-medium">{d.descricao}</span>
                       <span className="block text-xs text-neutral-500">
                         {d.tipo === "fixa" ? "Fixa" : "Pontual"} · {CATEGORIAS[d.categoria] ?? d.categoria} · {brCurta(d.data)}
                       </span>
                       {d.observacao && (
-                        <span className="line-clamp-1 break-words text-xs text-neutral-500">{d.observacao}</span>
+                        <span className="line-clamp-1 wrap-break-word text-xs text-neutral-500">{d.observacao}</span>
                       )}
                       <span className={`block text-xs ${d.pago ? "text-neutral-400" : "text-red-600"}`}>
                         {d.pago ? `Pago em ${br(d.data_pagamento!)}` : "A pagar"}
@@ -574,7 +574,7 @@ export default function DespesasAdmin() {
                   </button>
                   {!d.pago && (
                     <button type="button" aria-label={`Marcar ${d.descricao} como paga`}
-                      className="ml-auto shrink-0 border border-black px-3 py-2 text-sm hover:bg-black hover:text-white sm:ml-0 sm:py-1"
+                      className="ml-auto shrink-0 rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 transition hover:border-neutral-950 hover:bg-neutral-950 hover:text-white disabled:opacity-50 sm:ml-0 sm:py-2"
                       onClick={() => pagar(d)}>
                       Marcar paga
                     </button>
@@ -583,7 +583,7 @@ export default function DespesasAdmin() {
               ))}
             </ul>
             {validadas.length === 0 && (
-              <p className="py-4 text-sm text-neutral-500">
+              <p className="py-5 text-sm text-neutral-500">
                 Nenhuma despesa validada neste mês. {plural(aguardando.length, "fixa aguardando", "fixas aguardando")}.
               </p>
             )}
@@ -592,14 +592,14 @@ export default function DespesasAdmin() {
       )}
 
       {vista === "modelos" && (
-        <div>
-          <p className="mb-3 text-sm text-neutral-500">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 shadow-sm sm:p-5">
+          <p className="mb-4 text-sm leading-relaxed text-neutral-500">
             Despesas que se repetem todo mês. O app prepara a previsão do mês com o valor padrão,
             e você valida antes de entrar no resultado.
           </p>
-          <ul className="border-t border-black">
+          <ul className="divide-y divide-neutral-100 border-t border-neutral-200">
             {dados.fixas.map((f) => (
-              <li key={f.id} className="border-b border-neutral-200">
+              <li key={f.id} className="py-1">
                 <button type="button" aria-haspopup="dialog"
                   onClick={() => setJanela({
                     tipo: "modelo",
@@ -609,13 +609,13 @@ export default function DespesasAdmin() {
                       inicio: f.inicio.slice(0, 7), fim: f.fim ? f.fim.slice(0, 7) : "", ativa: f.ativa,
                     },
                   })}
-                  className={`flex w-full items-center gap-4 border-l-2 py-3 pl-3 text-left hover:bg-neutral-50 ${f.ativa ? "border-black" : "border-neutral-300 text-neutral-400"
+                  className={`flex w-full items-center gap-4 rounded-lg border-l-4 py-3 pl-3 text-left transition hover:bg-neutral-50 ${f.ativa ? "border-neutral-900" : "border-neutral-200 text-neutral-400"
                     }`}>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-medium">
+                    <span className="block wrap-break-word text-sm font-medium">
                       {f.descricao}
                       {!f.ativa && (
-                        <span className="ml-2 border border-neutral-300 px-1.5 py-0.5 text-[10px] uppercase">Inativa</span>
+                        <span className="ml-2 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">Inativa</span>
                       )}
                     </span>
                     <span className="block text-xs text-neutral-500">
@@ -629,7 +629,7 @@ export default function DespesasAdmin() {
             ))}
           </ul>
           {dados.fixas.length === 0 && (
-            <p className="py-4 text-sm text-neutral-500">Nenhuma despesa fixa cadastrada.</p>
+            <p className="py-5 text-sm text-neutral-500">Nenhuma despesa fixa cadastrada.</p>
           )}
         </div>
       )}

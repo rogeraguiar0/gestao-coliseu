@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
+import { Colunas, Faixa, Rosca } from "./grafico";
 
 type Painel = {
   filtros: { id: string; nome: string }[];
   resumo: {
     ativos: number; inativos: number; novos_30_dias: number; inadimplentes: number;
     sem_plano: number; com_plano: number; sem_pagamento: number;
+    parceiros?: number; // alunos Wellhub/TotalPass: não pagam direto
     // só vêm para a administradora
     receita?: number; receita_em_risco?: number; recebido_mes?: number;
     recebido_mes_anterior?: number; lancamentos_mes?: number;
@@ -45,7 +47,6 @@ type Extras = {
   } | null;
 };
 
-const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 const PERIODOS: Record<number, string> = {
   1: "Mensal", 3: "Trimestral", 6: "Semestral", 12: "Anual",
 };
@@ -54,7 +55,7 @@ const PAGAMENTOS: Record<string, string> = {
 };
 
 const reais = (v: number) =>
-  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const porcento = (parte: number, todo: number) =>
   todo ? `${Math.round((parte / todo) * 100)}%` : "0%";
 const br = (data: string) => data.split("-").reverse().join("/");
@@ -171,13 +172,16 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
     );
   }
 
-  const { resumo, semana } = painel;
+  const { resumo } = painel;
+  const parceiros = resumo.parceiros ?? 0;
+  const pagantes = Math.max(0, resumo.ativos - parceiros);
+  const emDia = Math.max(0, pagantes - resumo.sem_pagamento);
   const semProfessor = painel.aulas_sem_professor.length;
   const comProfessor = painel.total_aulas - semProfessor;
   const colunas = "grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4";
 
   return (
-    <section aria-busy={carregando} className="w-full space-y-4">
+    <section aria-busy={carregando} className="w-full min-w-0 space-y-4 bg-white p-6 text-black">
       <header className="flex items-end justify-between gap-4 pb-2">
         <div>
           <h2 className="text-xl font-semibold">Dashboard</h2>
@@ -211,7 +215,7 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
           </p>
         )}
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
           <Indicador titulo="Alunos ativos" valor={String(resumo.ativos)}
             detalhe={`${resumo.novos_30_dias} cadastrados em 30 dias · ${plural(resumo.inativos, "inativo", "inativos")}`} />
           {financeiro && (
@@ -223,36 +227,48 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
               detalhe={`${plural(resumo.lancamentos_mes ?? 0, "lançamento", "lançamentos")} · mês anterior: ${reais(resumo.recebido_mes_anterior ?? 0)}`} />
           )}
           <Indicador titulo="Pagamento pendente" valor={String(resumo.sem_pagamento)}
-            detalhe={`de ${plural(resumo.ativos, "aluno ativo", "alunos ativos")}`}
+            detalhe={`de ${plural(pagantes, "aluno pagante", "alunos pagantes")}`}
             alerta={resumo.sem_pagamento > 0} />
           <Indicador titulo="Inadimplência" valor={porcento(resumo.inadimplentes, resumo.ativos)}
             detalhe={financeiro
               ? `${plural(resumo.inadimplentes, "aluno", "alunos")} · ${reais(resumo.receita_em_risco ?? 0)}/mês em risco`
               : plural(resumo.inadimplentes, "aluno", "alunos")}
             alerta={resumo.inadimplentes > 0} />
-          <Indicador titulo="Grade com professor" valor={`${comProfessor}/${painel.total_aulas}`}
-            detalhe={semProfessor ? `${plural(semProfessor, "aula", "aulas")} sem professor` : "Grade completa"}
-            alerta={semProfessor > 0} />
+          {!financeiro && (
+            <Indicador titulo="Grade com professor" valor={`${comProfessor}/${painel.total_aulas}`}
+              detalhe={semProfessor ? `${plural(semProfessor, "aula", "aulas")} sem professor` : "Grade completa"}
+              alerta={semProfessor > 0} />
+          )}
         </div>
 
         <div className={colunas}>
           {!exibida && (
             <Bloco titulo="Alunos por modalidade">
-              <Barras itens={painel.modalidades.map((m) => ({
-                rotulo: m.nome,
-                valor: m.alunos,
-                texto: `${plural(m.alunos, "aluno", "alunos")} · ${plural(m.aulas, "aula", "aulas")}/sem`,
-              }))} />
+              <Rosca centro={String(painel.modalidades.reduce((t, m) => t + m.alunos, 0))} legenda="matrículas"
+                itens={painel.modalidades.map((m) => ({
+                  rotulo: m.nome, valor: m.alunos,
+                  texto: `${plural(m.alunos, "aluno", "alunos")} · ${m.aulas} aulas/sem`,
+                }))} />
             </Bloco>
           )}
+          <Bloco titulo="Situação dos pagamentos">
+            <Rosca cores={["#171717", "#dc2626", "#2563eb"]} vazio="Nenhum aluno ativo."
+              centro={porcento(emDia, pagantes)} legenda="em dia"
+              itens={[
+                { rotulo: "Em dia", valor: emDia, texto: plural(emDia, "aluno", "alunos") },
+                { rotulo: "Pagamento pendente", valor: resumo.sem_pagamento, texto: plural(resumo.sem_pagamento, "aluno", "alunos") },
+                { rotulo: "Parceiros (Wellhub e TotalPass)", valor: parceiros, texto: plural(parceiros, "aluno", "alunos") },
+              ]} />
+          </Bloco>
           <Bloco titulo={financeiro ? "Receita mensal prevista por período" : "Alunos por período do plano"}>
-            <Barras itens={painel.periodos.map((p) => ({
-              rotulo: PERIODOS[p.meses],
-              valor: financeiro ? (p.receita ?? 0) : p.alunos,
-              texto: financeiro
-                ? `${reais(p.receita ?? 0)} · ${plural(p.alunos, "aluno", "alunos")}`
-                : plural(p.alunos, "aluno", "alunos"),
-            }))} />
+            <Colunas titulo="Período do plano"
+              categorias={painel.periodos.map((p) => PERIODOS[p.meses])}
+              series={[{
+                nome: financeiro ? "Receita prevista" : "Alunos", cor: "#171717",
+                valores: painel.periodos.map((p) => (financeiro ? p.receita ?? 0 : p.alunos)),
+              }]}
+              formato={(n: number) => (financeiro ? reais(n) : plural(n, "aluno", "alunos"))}
+              curto={(n: number) => (financeiro ? (n >= 1000 ? `${n / 1000}k` : String(n)) : String(n))} />
           </Bloco>
           <Bloco titulo="Aulas por professor na grade padrão">
             <Barras itens={painel.professores.map((p) => ({
@@ -263,9 +279,8 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
           </Bloco>
           {financeiro && (
             <Bloco titulo="Recebido no mês por forma">
-              <Barras itens={(painel.formas ?? []).map((f) => ({
-                rotulo: PAGAMENTOS[f.forma] ?? f.forma,
-                valor: f.valor,
+              <Faixa itens={(painel.formas ?? []).map((f) => ({
+                rotulo: PAGAMENTOS[f.forma] ?? f.forma, valor: f.valor,
                 texto: `${reais(f.valor)} · ${plural(f.quantidade, "lançamento", "lançamentos")}`,
               }))} />
             </Bloco>
@@ -349,40 +364,6 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
               <p className="mt-3 text-xs text-red-600">
                 {plural(resumo.sem_plano, "aluno ativo", "alunos ativos")} sem plano{financeiro ? ", fora da receita" : ""}.
               </p>
-            )}
-          </Bloco>
-
-          <Bloco titulo="Aulas sem professor">
-            {semProfessor === 0 ? (
-              <Vazio>Todas as aulas têm professor padrão.</Vazio>
-            ) : (
-              <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
-                {painel.aulas_sem_professor.map((a) => (
-                  <li key={`${a.dia}-${a.horario}-${a.modalidade}`} className="flex justify-between gap-3">
-                    <span>{DIAS[a.dia - 1]}, {a.horario.slice(0, 5)}</span>
-                    <span className="text-neutral-500">{a.modalidade}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Bloco>
-
-          <Bloco titulo={`Semana de ${semana.inicio.split("-").reverse().slice(0, 2).join("/")}`}>
-            {semana.geradas === 0 ? (
-              <Vazio>A escala desta semana ainda não foi gerada.</Vazio>
-            ) : (
-              <dl className="space-y-2 text-sm">
-                {[
-                  ["Substituições", semana.substituicoes],
-                  ["Aulas canceladas", semana.canceladas],
-                  ["Aulas sem professor", semana.sem_professor],
-                ].map(([rotulo, valor]) => (
-                  <div key={rotulo} className="flex justify-between">
-                    <dt className="text-neutral-500">{rotulo}</dt>
-                    <dd className="font-semibold">{valor}</dd>
-                  </div>
-                ))}
-              </dl>
             )}
           </Bloco>
 
@@ -471,9 +452,8 @@ export default function PainelGestao({ financeiro }: { financeiro: boolean }) {
                       }))} />
                     </Bloco>
                     <Bloco titulo="Vendas do mês por forma">
-                      <Barras itens={vd.formas.map((f) => ({
-                        rotulo: PAGAMENTOS[f.forma] ?? f.forma,
-                        valor: f.valor,
+                      <Faixa itens={vd.formas.map((f) => ({
+                        rotulo: PAGAMENTOS[f.forma] ?? f.forma, valor: f.valor,
                         texto: `${reais(f.valor)} · ${plural(f.quantidade, "venda", "vendas")}`,
                       }))} />
                     </Bloco>

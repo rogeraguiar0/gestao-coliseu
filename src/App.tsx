@@ -17,7 +17,7 @@ function App() {
     Dashboard: <Dashboard />,
     Pagamentos: <Pagamentos />,
     Vendas: <Vendas />,
-    Ocorrencias: <Ocorrencias />,
+    "Ocorrências": <Ocorrencias />,
     Eventos: <Eventos />,
     Alunos: <Alunos />,
     Professores: <Professores />,
@@ -29,7 +29,7 @@ function App() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <Aside tab={tab} setTab={setTab} />
 
-      <main className="min-w-0 flex-1 p-4">
+      <main className="min-w-0 flex-1 p-4 scrollbar-coliseu">
         {tabContent[tab]}
       </main>
     </div>

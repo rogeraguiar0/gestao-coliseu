@@ -16,3 +16,37 @@ button {
 html:has(dialog[open]) {
   overflow: hidden;
 }
+
+
+/* Scrollbar personalizada - tema escuro */
+.scrollbar-coliseu {
+  scrollbar-width: thin;
+  scrollbar-color: #52525b #27272a;
+}
+
+/* Chrome, Edge e Safari */
+.scrollbar-coliseu::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-coliseu::-webkit-scrollbar-track {
+  background: #27272a;
+  border-radius: 10px;
+}
+
+.scrollbar-coliseu::-webkit-scrollbar-thumb {
+  background: #52525b;
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.scrollbar-coliseu::-webkit-scrollbar-thumb:hover {
+  background: #dc2626;
+}
+
+/* Firefox */
+.scrollbar-coliseu {
+  scrollbar-width: thin;
+  scrollbar-color: #52525b #27272a;
+}

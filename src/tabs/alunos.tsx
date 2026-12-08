@@ -28,6 +28,7 @@ type Painel = {
 };
 type Plano = Item & {
   inclui_funcional: boolean; qtd_artes: number | null; ativo: boolean;
+  parceiro: string | null; nivel: string | null;
 };
 type Opcoes = {
   planos: Plano[];
@@ -59,7 +60,9 @@ const FILTROS = [
 ];
 const PAGAMENTOS: Record<string, string> = {
   pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito",
+  parceiro: "Parceiro",
 };
+const PARCEIROS: Record<string, string> = { wellhub: "Wellhub", totalpass: "TotalPass" };
 const CAMPO =
   "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-black";
 
@@ -91,7 +94,7 @@ function ehMenor(nascimento: string) {
 }
 
 const reais = (v: number) =>
-  v?.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function mensagem(m: string) {
   if (m.includes("alunos_cpf_key")) return "Já existe um aluno com esse CPF.";
@@ -150,7 +153,7 @@ export default function AlunosTab() {
     setForm(dados);
     // planos e modalidades só são buscados quando o formulário abre
     const [p, m] = await Promise.all([
-      supabase.from("planos").select("id, nome, inclui_funcional, qtd_artes, ativo").order("nome"),
+      supabase.from("planos").select("id, nome, inclui_funcional, qtd_artes, ativo, parceiro, nivel").order("nome"),
       supabase.from("modalidades").select("id, nome, ativo, grupo").order("nome"),
     ]);
     const falha = p.error ?? m.error;
@@ -261,7 +264,7 @@ export default function AlunosTab() {
         : "";
 
   return (
-    <section className="w-full min-w-0">
+    <section className="w-full min-w-0 bg-white p-6 text-black">
       <header className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold">Alunos</h2>
@@ -369,26 +372,49 @@ export default function AlunosTab() {
               Plano
               <select required value={opcoes ? form.plano_id : ""} className={CAMPO}
                 disabled={!opcoes}
-                onChange={(e) => setForm({ ...form, plano_id: e.target.value })}>
+                onChange={(e) => {
+                  const novo = opcoes?.planos.find((p) => p.id === e.target.value);
+                  // aluno parceiro não paga direto; ao sair do parceiro, volta ao Pix
+                  const forma = novo?.parceiro
+                    ? "parceiro"
+                    : form.forma_pagamento === "parceiro" ? "pix" : form.forma_pagamento;
+                  setForm({ ...form, plano_id: e.target.value, forma_pagamento: forma });
+                }}>
                 <option value="">{opcoes ? "Selecione" : "Carregando..."}</option>
-                {opcoes?.planos
-                  .filter((p) => p.ativo || p.id === form.plano_id)
-                  .map((p) => (
+                {[null, "wellhub", "totalpass"].map((grupo) => {
+                  const lista = (opcoes?.planos ?? []).filter(
+                    (p) => p.parceiro === grupo && (p.ativo || p.id === form.plano_id)
+                  );
+                  if (lista.length === 0) return null;
+                  const itens = lista.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nome}{p.ativo ? "" : " (inativo)"}
                     </option>
-                  ))}
+                  ));
+                  return grupo === null ? itens : (
+                    <optgroup key={grupo} label={`Parceiro ${PARCEIROS[grupo]}`}>{itens}</optgroup>
+                  );
+                })}
               </select>
             </label>
-            <label className="text-xs font-medium uppercase">
-              Forma de pagamento
-              <select value={form.forma_pagamento} className={CAMPO}
-                onChange={(e) => setForm({ ...form, forma_pagamento: e.target.value })}>
-                {Object.entries(PAGAMENTOS).map(([valor, nome]) => (
-                  <option key={valor} value={valor}>{nome}</option>
-                ))}
-              </select>
-            </label>
+            {plano?.parceiro ? (
+              <p className="self-end border-l-2 border-black pl-3 text-xs text-neutral-600">
+                Aluno parceiro {PARCEIROS[plano.parceiro]}: não paga a mensalidade direto
+                na academia. Os check-ins são conferidos no painel da plataforma.
+              </p>
+            ) : (
+              <label className="text-xs font-medium uppercase">
+                Forma de pagamento
+                <select value={form.forma_pagamento} className={CAMPO}
+                  onChange={(e) => setForm({ ...form, forma_pagamento: e.target.value })}>
+                  {Object.entries(PAGAMENTOS)
+                    .filter(([valor]) => valor !== "parceiro")
+                    .map(([valor, nome]) => (
+                      <option key={valor} value={valor}>{nome}</option>
+                    ))}
+                </select>
+              </label>
+            )}
           </div>
 
           <fieldset>

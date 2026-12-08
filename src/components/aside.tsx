@@ -1,105 +1,205 @@
+
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react"
 import Logo from "../assets/logo.png"
 import { BotaoSair } from "./authGate"
-import { CalendarDays, ChartLine, CircleUser, ClipboardList, DollarSign, Dumbbell, ShoppingCart, SquareChartGantt, Users } from "lucide-react"
+import {
+  CalendarDays,
+  ChartLine,
+  CircleUser,
+  ClipboardList,
+  DollarSign,
+  Dumbbell,
+  ShoppingCart,
+  SquareChartGantt,
+  Users,
+} from "lucide-react"
 
 const navButtons = [
-  { key: "dash", text: "Dashboard", icon: <ChartLine /> },
-  { key: "pagamentos", text: "Pagamentos", icon: <DollarSign /> },
-  { key: "vendas", text: "Vendas", icon: <ShoppingCart /> },
-  { key: "ocorrencias", text: "Ocorrencias", icon: <ClipboardList /> },
-  { key: "eventos", text: "Eventos", icon: <CalendarDays /> },
-  { key: "alunos", text: "Alunos", icon: <Users /> },
-  { key: "prof", text: "Professores", icon: <CircleUser /> },
-  { key: "aulas", text: "Aulas", icon: <Dumbbell /> },
-  { key: "planos", text: "Planos", icon: <SquareChartGantt /> },
+  { key: "dash", text: "Dashboard", icon: <ChartLine className="size-5 shrink-0" /> },
+  { key: "pagamentos", text: "Pagamentos", icon: <DollarSign className="size-5 shrink-0" /> },
+  { key: "vendas", text: "Vendas", icon: <ShoppingCart className="size-5 shrink-0" /> },
+  { key: "ocorrencias", text: "Ocorrências", icon: <ClipboardList className="size-5 shrink-0" /> },
+  { key: "eventos", text: "Eventos", icon: <CalendarDays className="size-5 shrink-0" /> },
+  { key: "alunos", text: "Alunos", icon: <Users className="size-5 shrink-0" /> },
+  { key: "prof", text: "Professores", icon: <CircleUser className="size-5 shrink-0" /> },
+  { key: "aulas", text: "Aulas", icon: <Dumbbell className="size-5 shrink-0" /> },
+  { key: "planos", text: "Planos", icon: <SquareChartGantt className="size-5 shrink-0" /> },
 ]
 
-type Props = { tab: string, setTab: Dispatch<SetStateAction<string>> }
+type Props = {
+  tab: string
+  setTab: Dispatch<SetStateAction<string>>
+}
 
 function Aside({ tab, setTab }: Props) {
   const menu = useRef<HTMLDialogElement>(null)
   const fechar = () => menu.current?.close()
 
-  // se a tela alargar com o menu aberto (ex.: girar o tablet), fecha o menu
   useEffect(() => {
     const telaGrande = window.matchMedia("(min-width: 48rem)")
-    const aoMudar = () => { if (telaGrande.matches) menu.current?.close() }
+
+    const aoMudar = () => {
+      if (telaGrande.matches) menu.current?.close()
+    }
+
     telaGrande.addEventListener("change", aoMudar)
+
     return () => telaGrande.removeEventListener("change", aoMudar)
   }, [])
 
   function escolher(texto: string) {
     setTab(texto)
+    console.log("Escolhido:", texto)
     fechar()
     window.scrollTo(0, 0)
   }
 
-  // o mesmo conteúdo serve ao aside (computador) e à gaveta (celular)
   const conteudo = (
     <>
-      <div className="flex items-center gap-4">
-        <img width={50} height={50} className="rounded-full" src={Logo} alt="" />
-        <h1 className="font-bold text-xl text-center">Gestão <span className="text-red-500">Coliseu</span></h1>
+      {/* Identidade visual */}
+      <div className="flex items-center gap-3 border-b border-white/10 pb-6">
+        <img
+          width={48}
+          height={48}
+          className="size-12 shrink-0 rounded-full object-cover"
+          src={Logo}
+          alt="Coliseu"
+        />
+
+        <div className="min-w-0">
+          <h1 className="text-lg font-bold leading-tight tracking-tight text-white">
+            Gestão <span className="text-red-500">Coliseu</span>
+          </h1>
+          <p className="mt-1 text-xs font-medium tracking-wide text-zinc-400">
+            SISTEMA DE GESTÃO
+          </p>
+        </div>
       </div>
 
-      <nav className="flex flex-col items-start md:gap-4">
-        {navButtons.map((i) => (
-          <button
-            key={i.key}
-            type="button"
-            aria-current={i.text === tab ? "page" : undefined}
-            onClick={() => escolher(i.text)}
-            className={`${i.text === tab ? "font-bold text-black max-md:border-red-500 cursor-default!" : "text-zinc-700 max-md:border-transparent hover:text-red-500 transition-colors cursor-pointer"} max-md:w-full max-md:border-l-2 max-md:py-3 max-md:pl-3 max-md:text-left flex items-center gap-2 `}
-          >
-            {i.icon}
-            {i.text}
-          </button>
-        ))}
+      {/* Navegação */}
+      <nav
+        aria-label="Navegação principal"
+        className="flex flex-col gap-1"
+      >
+        <span className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          Menu principal
+        </span>
+
+        {navButtons.map((item) => {
+          const ativo = item.text === tab
+
+          return (
+            <button
+              key={item.key}
+              type="button"
+              aria-current={ativo ? "page" : undefined}
+              onClick={() => escolher(item.text)}
+              className={`
+                group relative flex w-full cursor-pointer items-center gap-3
+                rounded-lg px-3 py-3 text-left text-sm font-medium
+                transition-all duration-200
+                focus-visible:outline-none focus-visible:ring-2
+                focus-visible:ring-red-500 focus-visible:ring-offset-2
+                focus-visible:ring-offset-zinc-800
+                ${ativo
+                  ? "bg-red-600/15 text-white"
+                  : "text-zinc-400 hover:bg-white/5 hover:text-white"
+                }
+              `}
+            >
+              {ativo && (
+                <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-red-500" />
+              )}
+
+              <span
+                className={`
+                  transition-colors duration-200
+                  ${ativo
+                    ? "text-red-500"
+                    : "text-zinc-500 group-hover:text-zinc-300"
+                  }
+                `}
+              >
+                {item.icon}
+              </span>
+
+              <span>{item.text}</span>
+            </button>
+          )
+        })}
       </nav>
 
-      <BotaoSair />
+      {/* Ação de sair */}
+      <div className="mt-auto border-t border-white/10 pt-5">
+        <BotaoSair />
+      </div>
     </>
   )
 
   return (
     <>
-      {/* Celular: barra no topo com o botão do menu */}
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-300 bg-white px-4 py-2 md:hidden">
+      {/* Cabeçalho mobile */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-zinc-800 px-4 py-3 shadow-sm md:hidden">
         <div className="flex items-center gap-3">
-          <img className="rounded-full h-12.5 w-12.5" src={Logo} alt="" />
-          <span className="font-bold">Gestão <span className="text-red-500">Coliseu</span></span>
+          <img
+            className="size-10 rounded-full object-cover"
+            src={Logo}
+            alt="Coliseu"
+          />
+
+          <span className="font-bold tracking-tight text-white">
+            Gestão <span className="text-red-500">Coliseu</span>
+          </span>
         </div>
+
         <button
           type="button"
           aria-label="Abrir menu"
           aria-haspopup="dialog"
+          aria-controls="menu-mobile"
           onClick={() => menu.current?.showModal()}
-          className="-mr-2 cursor-pointer p-2"
+          className="cursor-pointer rounded-lg p-2 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
         >
-          <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            className="size-6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
       </header>
 
-      {/* Celular: gaveta lateral (fecha no X, no fundo ou com Esc) */}
+      {/* Gaveta mobile */}
       <dialog
         ref={menu}
-        aria-label="Menu"
-        onClick={(e) => { if (e.target === e.currentTarget) fechar() }}
-        className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-white p-0 text-black backdrop:bg-black/40"
+        id="menu-mobile"
+        aria-label="Menu de navegação"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) fechar()
+        }}
+        className="scrollbar-coliseu m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-y-auto border-r border-white/10 bg-zinc-800 p-0 text-white shadow-2xl backdrop:bg-black/60"
       >
-        <div className="flex min-h-full flex-col gap-6 p-4">
-          <button type="button" aria-label="Fechar menu" onClick={fechar}
-            className="-mb-4 cursor-pointer self-end px-2 text-3xl leading-none">
+        <div className="flex min-h-full flex-col gap-6 p-5">
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            onClick={fechar}
+            className="flex size-9 cursor-pointer items-center justify-center self-end rounded-lg text-2xl leading-none text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
             ×
           </button>
+
           {conteudo}
         </div>
       </dialog>
 
-      <aside className="sticky top-0 left-0 hidden h-screen w-70 shrink-0 flex-col gap-12 overflow-y-auto border-r border-zinc-300 p-4 md:flex">
+      {/* Aside desktop */}
+      <aside className="scrollbar-coliseu sticky left-0 top-0 hidden h-screen w-70 shrink-0 flex-col gap-7 overflow-y-auto border-r border-white/10 bg-zinc-800 p-5 text-white md:flex">
         {conteudo}
       </aside>
     </>

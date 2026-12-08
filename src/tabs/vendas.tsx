@@ -97,7 +97,7 @@ function SeletorPessoa(props: {
   if (props.escolhido) {
     return (
       <div className="mt-2 flex items-center justify-between gap-3 border border-neutral-300 px-3 py-2 text-sm">
-        <span className="break-words">{props.escolhido.nome}{props.escolhido.apelido ? ` “${props.escolhido.apelido}”` : ""}</span>
+        <span className="wrap-break-word">{props.escolhido.nome}{props.escolhido.apelido ? ` “${props.escolhido.apelido}”` : ""}</span>
         <button type="button" className="shrink-0 text-red-600 hover:underline"
           onClick={() => props.aoEscolher(null)}>
           Trocar
@@ -115,7 +115,7 @@ function SeletorPessoa(props: {
         {resultado.map((a) => (
           <li key={a.id}>
             <button type="button" onClick={() => props.aoEscolher(a)}
-              className="w-full break-words border-t border-neutral-200 px-3 py-2 text-left text-sm hover:bg-neutral-50">
+              className="w-full wrap-break-word border-t border-neutral-200 px-3 py-2 text-left text-sm hover:bg-neutral-50">
               {a.nome}
               {a.apelido && <span className="ml-1 text-neutral-500">“{a.apelido}”</span>}
             </button>
@@ -206,7 +206,7 @@ function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
                 <button type="button" onClick={() => mudar(p.id, 1)}
                   className={`relative flex h-full w-full flex-col items-start justify-between gap-2 border border-t-2 p-3 text-left hover:border-red-600 ${qtd ? "border-black border-t-red-600" : "border-neutral-200 border-t-black"
                     }`}>
-                  <span className="break-words pr-7 text-sm font-medium">{p.nome}</span>
+                  <span className="wrap-break-word pr-7 text-sm font-medium">{p.nome}</span>
                   <span className="text-sm text-neutral-600">{reais(p.preco)}</span>
                   {qtd > 0 && (
                     <span className="absolute right-2 top-2 min-w-6 bg-red-600 px-1.5 text-center text-xs text-white">
@@ -229,7 +229,7 @@ function NovaVenda(props: { produtos: Produto[]; aoVender: () => void }) {
           <ul className="border-t border-black">
             {linhas.map(({ produto: p, quantidade }) => (
               <li key={p.id} className="flex items-center gap-2 border-b border-neutral-200 py-2 text-sm">
-                <span className="min-w-0 flex-1 break-words">{p.nome}</span>
+                <span className="min-w-0 flex-1 wrap-break-word">{p.nome}</span>
                 <button type="button" aria-label={`Menos um ${p.nome}`}
                   className="size-8 border border-neutral-300 hover:border-black"
                   onClick={() => mudar(p.id, -1)}>
@@ -419,7 +419,7 @@ function HistoricoVendas(props: { versao: number; aoMudar: () => void }) {
           <header className="flex items-start justify-between gap-4 border-b border-black pb-3">
             <div>
               <p className="text-xs uppercase text-neutral-500">Venda de {br(janela.venda.data)}</p>
-              <h3 className="break-words text-xl font-semibold">
+              <h3 className="wrap-break-word text-xl font-semibold">
                 {janela.venda.comprador ?? "Sem identificação"}{janela.venda.professor && " · professor"}
               </h3>
             </div>
@@ -434,7 +434,7 @@ function HistoricoVendas(props: { versao: number; aoMudar: () => void }) {
             <ul className="border-t border-neutral-200">
               {janela.venda.itens.map((i) => (
                 <li key={i.nome} className="flex justify-between gap-3 border-b border-neutral-200 py-2">
-                  <span className="break-words">{i.quantidade}x {i.nome}</span>
+                  <span className="wrap-break-word">{i.quantidade}x {i.nome}</span>
                   <span className="shrink-0">{reais(i.quantidade * i.preco_unitario)}</span>
                 </li>
               ))}
@@ -444,7 +444,7 @@ function HistoricoVendas(props: { versao: number; aoMudar: () => void }) {
               <span>{reais(janela.venda.total)}</span>
             </p>
             {janela.venda.observacao && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-neutral-600">
+              <p className="mt-3 whitespace-pre-wrap wrap-break-word text-neutral-600">
                 {janela.venda.observacao}
               </p>
             )}
@@ -544,7 +544,7 @@ function ListaProdutos(props: { produtos: Produto[]; aoMudar: () => void }) {
           <li key={p.id} className="flex items-center gap-4 border-b border-neutral-200 py-3">
             <div className={`min-w-0 flex-1 border-l-2 pl-3 ${p.ativo ? "border-red-600" : "border-neutral-300 text-neutral-400"
               }`}>
-              <p className="break-words text-sm font-medium">
+              <p className="wrap-break-word text-sm font-medium">
                 {p.nome}
                 {!p.ativo && <span className="ml-2 text-xs uppercase">Inativo</span>}
               </p>

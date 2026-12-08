@@ -129,7 +129,7 @@ export default function ProfessoresTab() {
   const nomeDe = (id: string) => modalidades.find((m) => m.id === id)?.nome;
 
   if (carregando) {
-    return <p className="p-6 text-sm text-neutral-500">Carregando professores...</p>;
+    return <p className="text-sm text-neutral-500">Carregando professores...</p>;
   }
 
   return (
@@ -190,8 +190,8 @@ export default function ProfessoresTab() {
                     <button key={m.id} type="button" aria-pressed={marcada}
                       onClick={() => alternar(m.id)}
                       className={`border px-3 py-1 text-xs ${marcada
-                          ? "border-black bg-black text-white"
-                          : "border-neutral-300 text-neutral-600 hover:border-red-600"
+                        ? "border-black bg-black text-white"
+                        : "border-neutral-300 text-neutral-600 hover:border-red-600"
                         }`}>
                       {m.nome}
                     </button>
