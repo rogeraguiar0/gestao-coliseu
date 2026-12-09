@@ -1,3 +1,4 @@
+
 import { useState } from "react"
 import Aside from "./components/aside"
 import Dashboard from "./tabs/dashboard"
@@ -26,10 +27,10 @@ function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="flex min-h-screen flex-col bg-coliseu-background md:flex-row">
       <Aside tab={tab} setTab={setTab} />
 
-      <main className="min-w-0 flex-1 p-4 scrollbar-coliseu">
+      <main className="min-w-0 flex-1 overflow-x-hidden p-4 md:p-6">
         {tabContent[tab]}
       </main>
     </div>

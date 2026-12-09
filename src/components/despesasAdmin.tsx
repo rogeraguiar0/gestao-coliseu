@@ -476,33 +476,56 @@ export default function DespesasAdmin() {
 
   return (
     <section aria-busy={atualizando} className="w-full min-w-0 space-y-5">
-      <header className="flex flex-col gap-4 border-b border-neutral-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-red-600">Gestão administrativa</p>
-          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950">Despesas</h2>
-        </div>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div className="flex flex-wrap items-center gap-3">
-          {vista === "mes" && <SeletorMes mes={mes} adiante={2} aoMudar={setMes} />}
+          {vista === "mes" && (
+            <SeletorMes
+              mes={mes}
+              adiante={2}
+              aoMudar={setMes}
+            />
+          )}
+
           {vista === "mes" ? (
-            <button className={BOTAO_PRETO}
-              onClick={() => setJanela({
-                tipo: "despesa",
-                form: {
-                  tipo: "pontual", descricao: "", categoria: "outros", valor: "", data: hoje(),
-                  observacao: "", pago: false, pagoAntes: false, data_pagamento: hoje(),
-                },
-              })}>
+            <button
+              className={BOTAO_PRETO}
+              onClick={() =>
+                setJanela({
+                  tipo: "despesa",
+                  form: {
+                    tipo: "pontual",
+                    descricao: "",
+                    categoria: "outros",
+                    valor: "",
+                    data: hoje(),
+                    observacao: "",
+                    pago: false,
+                    pagoAntes: false,
+                    data_pagamento: hoje(),
+                  },
+                })
+              }
+            >
               Nova despesa
             </button>
           ) : (
-            <button className={BOTAO_PRETO}
-              onClick={() => setJanela({
-                tipo: "modelo",
-                form: {
-                  descricao: "", categoria: "aluguel", valor: "", dia: "5",
-                  inicio: mesAtual().slice(0, 7), fim: "", ativa: true,
-                },
-              })}>
+            <button
+              className={BOTAO_PRETO}
+              onClick={() =>
+                setJanela({
+                  tipo: "modelo",
+                  form: {
+                    descricao: "",
+                    categoria: "aluguel",
+                    valor: "",
+                    dia: "5",
+                    inicio: mesAtual().slice(0, 7),
+                    fim: "",
+                    ativa: true,
+                  },
+                })
+              }
+            >
               Nova despesa fixa
             </button>
           )}

@@ -1,5 +1,40 @@
 @import "tailwindcss";
 
+/* ========================================
+   BRANDING — COLISEU
+======================================== */
+
+@theme {
+  /* Cores principais */
+  --color-coliseu-red: #DC2626;
+  --color-coliseu-red-dark: #B91C1C;
+  --color-coliseu-red-light: #FEF2F2;
+
+  /* Textos */
+  --color-coliseu-text: #171717;
+  --color-coliseu-muted: #737373;
+
+  /* Superfícies */
+  --color-coliseu-background: #F5F5F5;
+  --color-coliseu-surface: #FFFFFF;
+  --color-coliseu-border: #E5E5E5;
+
+  /* Tema escuro — navegação */
+  --color-coliseu-dark: #27272A;
+  --color-coliseu-dark-surface: #18181B;
+  --color-coliseu-dark-muted: #A1A1AA;
+
+  /* Tipografia */
+  --font-family-sans: "Inter", sans-serif;
+
+  /* Bordas */
+  --radius-coliseu: 0.75rem;
+}
+
+/* ========================================
+   ESTILOS GLOBAIS
+======================================== */
+
 button {
   cursor: pointer;
 }
@@ -17,14 +52,15 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
+/* ========================================
+   SCROLLBAR
+======================================== */
 
-/* Scrollbar personalizada - tema escuro */
 .scrollbar-coliseu {
   scrollbar-width: thin;
   scrollbar-color: #52525b #27272a;
 }
 
-/* Chrome, Edge e Safari */
 .scrollbar-coliseu::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,10 +79,4 @@ html:has(dialog[open]) {
 
 .scrollbar-coliseu::-webkit-scrollbar-thumb:hover {
   background: #dc2626;
-}
-
-/* Firefox */
-.scrollbar-coliseu {
-  scrollbar-width: thin;
-  scrollbar-color: #52525b #27272a;
 }
