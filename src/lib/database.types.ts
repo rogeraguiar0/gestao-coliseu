@@ -52,7 +52,7 @@ export type Database = {
           cpf: string
           criado_em: string
           data_nascimento: string
-          forma_pagamento: string
+          forma_pagamento: string | null
           id: string
           inadimplente: boolean
           nome: string
@@ -69,7 +69,7 @@ export type Database = {
           cpf: string
           criado_em?: string
           data_nascimento: string
-          forma_pagamento: string
+          forma_pagamento?: string | null
           id?: string
           inadimplente?: boolean
           nome: string
@@ -85,7 +85,7 @@ export type Database = {
           cpf?: string
           criado_em?: string
           data_nascimento?: string
-          forma_pagamento?: string
+          forma_pagamento?: string | null
           id?: string
           inadimplente?: boolean
           nome?: string
@@ -101,6 +101,45 @@ export type Database = {
             columns: ["plano_id"]
             isOneToOne: false
             referencedRelation: "planos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      anexos: {
+        Row: {
+          caminho: string
+          criado_em: string
+          id: string
+          nome: string
+          ocorrencia_id: string
+          tamanho: number
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          caminho: string
+          criado_em?: string
+          id?: string
+          nome: string
+          ocorrencia_id: string
+          tamanho: number
+          tipo: string
+        }
+        Update: {
+          caminho?: string
+          criado_em?: string
+          id?: string
+          nome?: string
+          ocorrencia_id?: string
+          tamanho?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anexos_ocorrencia_id_fkey"
+            columns: ["ocorrencia_id"]
+            isOneToOne: false
+            referencedRelation: "ocorrencias"
             referencedColumns: ["id"]
           },
         ]
@@ -440,6 +479,7 @@ export type Database = {
       }
       ocorrencias: {
         Row: {
+          conferida_em: string | null
           criado_em: string
           data: string
           descricao: string
@@ -447,12 +487,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          conferida_em?: string | null
           criado_em?: string
           data: string
           descricao: string
           id?: string
         }
         Update: {
+          conferida_em?: string | null
           criado_em?: string
           data?: string
           descricao?: string
@@ -639,6 +681,7 @@ export type Database = {
         Row: {
           ativo: boolean
           criado_em: string
+          estoque: number
           id: string
           nome: string
           preco: number
@@ -647,6 +690,7 @@ export type Database = {
         Insert: {
           ativo?: boolean
           criado_em?: string
+          estoque?: number
           id?: string
           nome: string
           preco: number
@@ -654,6 +698,7 @@ export type Database = {
         Update: {
           ativo?: boolean
           criado_em?: string
+          estoque?: number
           id?: string
           nome?: string
           preco?: number
@@ -904,6 +949,12 @@ export type Database = {
         Args: { p_busca?: string; p_tipo?: string }
         Returns: Json
       }
+      chave_texto: { Args: { p_texto: string }; Returns: string }
+      conferir_ocorrencia: {
+        Args: { p_conferida: boolean; p_id: string }
+        Returns: string
+      }
+      cpf_valido: { Args: { p_cpf: string }; Returns: boolean }
       definir_aluno_ativo: {
         Args: { p_ativo: boolean; p_id: string }
         Returns: undefined
@@ -922,6 +973,7 @@ export type Database = {
         Args: { p_id: string; p_motivo: string }
         Returns: undefined
       }
+      excluir_anexo: { Args: { p_id: string }; Returns: string }
       excluir_despesa: { Args: { p_id: string }; Returns: undefined }
       excluir_despesa_fixa: { Args: { p_id: string }; Returns: undefined }
       excluir_evento: { Args: { p_id: string }; Returns: undefined }
@@ -933,6 +985,7 @@ export type Database = {
       exigir_admin: { Args: Record<PropertyKey, never>; Returns: undefined }
       gerar_despesas_fixas: { Args: { p_mes: string }; Returns: undefined }
       gerar_semana: { Args: { p_segunda: string }; Returns: number }
+      importar_alunos: { Args: { p_linhas: Json }; Returns: Json }
       limitar_financeiro: { Args: { j: Json }; Returns: Json }
       listar_produtos: { Args: Record<PropertyKey, never>; Returns: Json }
       mes_atual: { Args: Record<PropertyKey, never>; Returns: string }
@@ -952,6 +1005,10 @@ export type Database = {
       painel_parcerias: { Args: { p_mes?: string }; Returns: Json }
       painel_resultado: { Args: { p_mes?: string }; Returns: Json }
       painel_vendas: { Args: { p_pagina?: number }; Returns: Json }
+      registrar_anexo: {
+        Args: { p_caminho: string; p_nome: string; p_ocorrencia_id: string }
+        Returns: string
+      }
       registrar_pagamento: {
         Args: {
           p_a_vista?: boolean
@@ -1072,6 +1129,7 @@ export type Database = {
       salvar_produto: {
         Args: {
           p_ativo?: boolean
+          p_estoque?: number
           p_id?: string
           p_nome: string
           p_preco: number

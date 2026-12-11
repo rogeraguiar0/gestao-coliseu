@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useRef,
@@ -9,11 +8,14 @@ import {
 import {
   AlertCircle,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Clock3,
   FileText,
   LoaderCircle,
+  Paperclip,
   Pencil,
   Plus,
   RefreshCw,
@@ -24,12 +26,16 @@ import {
 
 import { supabase } from "../lib/supabase";
 import PageHeader from "../components/ui/pageHeader";
+import { Anexos, AnexosPendentes } from "../components/anexos";
+import { enviarAnexo, removerArquivosDaOcorrencia } from "../lib/anexos";
 import SectionCard from "../components/ui/sectionCard";
 
 type Ocorrencia = {
   id: string;
   data: string;
   descricao: string;
+  conferida_em: string | null;
+  anexos?: { count: number }[];
 };
 
 type Janela =
@@ -39,12 +45,16 @@ type Janela =
     original: Ocorrencia | null;
     data: string;
     descricao: string;
+    arquivos: File[]; // fotos de uma ocorrência nova, enviadas depois de salvar
   };
 
 const POR_PAGINA = 20;
 
 const CAMPO =
   "mt-1.5 w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-neutral-400 focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10 disabled:cursor-not-allowed disabled:opacity-60";
+
+const CHECK =
+  "size-5 shrink-0 cursor-pointer rounded border-coliseu-border accent-coliseu-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 const BOTAO_PRIMARIO =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -70,6 +80,15 @@ const dataExtensa = (data: string) =>
     month: "long",
     year: "numeric",
   });
+
+const dataHora = (iso: string) => {
+  const d = new Date(iso);
+
+  return `${d.toLocaleDateString("pt-BR")} às ${d.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  })}`;
+};
 
 const diaDaSemana = (data: string) =>
   paraData(data).toLocaleDateString("pt-BR", {
@@ -189,6 +208,8 @@ function Indicador({
 export default function Ocorrencias() {
   const [lista, setLista] = useState<Ocorrencia[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [pendentes, setPendentes] = useState(0);
+  const [conferindo, setConferindo] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [versao, setVersao] = useState(0);
   const [janela, setJanela] = useState<Janela | null>(null);
@@ -203,7 +224,7 @@ export default function Ocorrencias() {
 
     supabase
       .from("ocorrencias")
-      .select("id, data, descricao", { count: "exact" })
+      .select("id, data, descricao, conferida_em, anexos(count)", { count: "exact" })
       .order("data", { ascending: false })
       .order("criado_em", { ascending: false })
       .order("id")
@@ -223,6 +244,15 @@ export default function Ocorrencias() {
         setTotal(count ?? 0);
       });
 
+    // quantas ainda faltam o dono conferir
+    supabase
+      .from("ocorrencias")
+      .select("id", { count: "exact", head: true })
+      .is("conferida_em", null)
+      .then(({ count, error }) => {
+        if (!ignorar && !error) setPendentes(count ?? 0);
+      });
+
     return () => {
       ignorar = true;
     };
@@ -239,13 +269,14 @@ export default function Ocorrencias() {
       original: item,
       data: item?.data ?? hoje(),
       descricao: item?.descricao ?? "",
+      arquivos: [],
     });
 
   function alterado(j: Janela) {
     if (j.modo !== "editar") return false;
 
     if (!j.original) {
-      return j.descricao.trim() !== "";
+      return j.descricao.trim() !== "" || j.arquivos.length > 0;
     }
 
     return (
@@ -293,35 +324,94 @@ export default function Ocorrencias() {
     setOcupado(true);
     setErro("");
 
-    const { error } = await supabase.rpc("salvar_ocorrencia", {
+    const { data: idSalvo, error } = await supabase.rpc("salvar_ocorrencia", {
       p_id: janela.original?.id,
       p_data: janela.data,
       p_descricao: janela.descricao,
     });
 
-    setOcupado(false);
-
     if (error) {
+      setOcupado(false);
       return setErro(error.message);
     }
+
+    // ocorrência nova: agora que existe o id, envia as fotos escolhidas
+    const falhas: string[] = [];
+
+    if (!janela.original && janela.arquivos.length > 0 && idSalvo) {
+      for (const arquivo of janela.arquivos) {
+        try {
+          await enviarAnexo(idSalvo, arquivo);
+        } catch (e) {
+          falhas.push(e instanceof Error ? e.message : `Falha ao enviar "${arquivo.name}".`);
+        }
+      }
+    }
+
+    setOcupado(false);
 
     if (!janela.original) {
       setPagina(1);
     }
 
+    setVersao((v) => v + 1);
+
+    if (falhas.length > 0 && idSalvo) {
+      // a ocorrência foi salva: abre o detalhe para tentar as fotos de novo
+      setErro(`A ocorrência foi salva, mas nem todas as fotos foram enviadas:\n${falhas.join("\n")}`);
+      return setJanela({
+        modo: "ver",
+        item: {
+          id: idSalvo,
+          data: janela.data,
+          descricao: janela.descricao.trim(),
+          conferida_em: null,
+        },
+      });
+    }
+
     setJanela(null);
+  }
+
+  async function conferir(item: Ocorrencia, conferida: boolean) {
+    if (conferindo) return;
+
+    setConferindo(item.id);
+    setErro("");
+
+    const { data, error } = await supabase.rpc("conferir_ocorrencia", {
+      p_id: item.id,
+      p_conferida: conferida,
+    });
+
+    setConferindo(null);
+
+    if (error) {
+      return setErro(error.message);
+    }
+
+    const em = (data as string | null) ?? null;
+
+    // mantém o detalhe aberto com a marca atualizada
+    setJanela((atual) =>
+      atual?.modo === "ver" && atual.item.id === item.id
+        ? { modo: "ver", item: { ...atual.item, conferida_em: em } }
+        : atual
+    );
     setVersao((v) => v + 1);
   }
 
   async function excluir(item: Ocorrencia) {
     const confirmado = window.confirm(
-      `Excluir a ocorrência de ${dataExtensa(item.data)}?\n\nEssa ação não pode ser desfeita.`
+      `Excluir a ocorrência de ${dataExtensa(item.data)} e as fotos anexadas?\n\nEssa ação não pode ser desfeita.`
     );
 
     if (!confirmado) return;
 
     setOcupado(true);
     setErro("");
+
+    await removerArquivosDaOcorrencia(item.id);
 
     const { error } = await supabase.rpc("excluir_ocorrencia", {
       p_id: item.id,
@@ -398,12 +488,24 @@ export default function Ocorrencias() {
         <AlertaErro mensagem={erro} aoFechar={() => setErro("")} />
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Indicador
           titulo="Total de ocorrências"
           valor={total}
           detalhe="Registros no histórico"
           icon={<FileText size={18} />}
+        />
+
+        <Indicador
+          titulo="Aguardando conferência"
+          valor={pendentes}
+          detalhe={
+            pendentes === 0
+              ? "Tudo conferido pelo dono"
+              : "Ainda não conferidas pelo dono"
+          }
+          destaque={pendentes > 0}
+          icon={<ClipboardCheck size={18} />}
         />
 
         <Indicador
@@ -469,13 +571,28 @@ export default function Ocorrencias() {
             </li>
           ) : (
             lista.map((o) => (
-              <li key={o.id}>
+              <li
+                key={o.id}
+                className="flex items-stretch transition hover:bg-coliseu-background/70"
+              >
+                <div className="flex items-center pl-4 sm:pl-5">
+                  <input
+                    type="checkbox"
+                    className={CHECK}
+                    checked={!!o.conferida_em}
+                    disabled={ocupado || conferindo !== null}
+                    title="Conferida pelo dono da academia"
+                    aria-label={`Conferida pelo dono: ocorrência de ${dataExtensa(o.data)}`}
+                    onChange={(e) => conferir(o, e.target.checked)}
+                  />
+                </div>
+
                 <button
                   type="button"
                   aria-haspopup="dialog"
                   disabled={ocupado}
                   onClick={() => abrir({ modo: "ver", item: o })}
-                  className="group flex w-full items-start gap-3 px-4 py-5 text-left transition hover:bg-coliseu-background/70 disabled:cursor-not-allowed sm:gap-4 sm:px-5"
+                  className="group flex min-w-0 flex-1 items-start gap-3 py-5 pl-3 pr-4 text-left disabled:cursor-not-allowed sm:gap-4 sm:pl-4 sm:pr-5"
                 >
                   <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl border border-coliseu-red/10 bg-coliseu-red-light text-coliseu-red">
                     <span className="text-base font-bold leading-none tabular-nums">
@@ -500,6 +617,27 @@ export default function Ocorrencias() {
                       <span className="text-xs capitalize text-coliseu-muted">
                         {diaDaSemana(o.data)}
                       </span>
+
+                      {(o.anexos?.[0]?.count ?? 0) > 0 && (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs text-coliseu-muted"
+                          title="Fotos anexadas"
+                        >
+                          <Paperclip size={13} />
+                          {o.anexos?.[0]?.count}
+                        </span>
+                      )}
+
+                      {o.conferida_em ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-coliseu-background px-2 py-0.5 text-[11px] font-semibold text-coliseu-text">
+                          <Check size={12} className="text-coliseu-red" />
+                          Conferida
+                        </span>
+                      ) : (
+                        <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[11px] font-semibold text-coliseu-red">
+                          Aguardando conferência
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-2 line-clamp-2 break-words text-sm leading-relaxed text-coliseu-muted">
@@ -606,6 +744,37 @@ export default function Ocorrencias() {
               </header>
 
               <div className="min-h-0 overflow-y-auto px-5 py-6">
+                <label className="mb-6 flex cursor-pointer items-start gap-3 rounded-xl border border-coliseu-border bg-coliseu-background/60 p-4">
+                  <input
+                    type="checkbox"
+                    className={`${CHECK} mt-0.5`}
+                    checked={!!janela.item.conferida_em}
+                    disabled={ocupado || conferindo !== null}
+                    onChange={(e) =>
+                      conferir(janela.item, e.target.checked)
+                    }
+                  />
+
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span className="block font-semibold text-coliseu-text">
+                      Conferida pelo dono da academia
+                    </span>
+
+                    <span className="mt-0.5 block text-xs text-coliseu-muted">
+                      {janela.item.conferida_em
+                        ? `Marcada em ${dataHora(janela.item.conferida_em)}`
+                        : "Marque quando o dono tiver conferido esta ocorrência."}
+                    </span>
+                  </span>
+
+                  {conferindo === janela.item.id && (
+                    <LoaderCircle
+                      size={16}
+                      className="mt-0.5 shrink-0 animate-spin text-coliseu-red"
+                    />
+                  )}
+                </label>
+
                 <div className="mb-4 flex items-center gap-2">
                   <span className="size-2 rounded-full bg-coliseu-red" />
                   <h4 className="text-xs font-bold uppercase tracking-wider text-coliseu-muted">
@@ -616,6 +785,13 @@ export default function Ocorrencias() {
                 <p className="whitespace-pre-wrap break-words text-sm leading-7 text-coliseu-text">
                   {janela.item.descricao}
                 </p>
+
+                <div className="mt-6 border-t border-coliseu-border pt-5">
+                  <Anexos
+                    ocorrenciaId={janela.item.id}
+                    aoMudar={() => setVersao((v) => v + 1)}
+                  />
+                </div>
               </div>
 
               {erro && (
@@ -723,6 +899,22 @@ export default function Ocorrencias() {
                   </span>
                 </label>
 
+                {!janela.original && (
+                  <AnexosPendentes
+                    arquivos={janela.arquivos}
+                    desabilitado={ocupado}
+                    aoMudar={(arquivos) => setJanela({ ...janela, arquivos })}
+                  />
+                )}
+
+                {janela.original?.conferida_em && (
+                  <p className="rounded-lg bg-coliseu-background px-3 py-2 text-xs text-coliseu-muted">
+                    Esta ocorrência está marcada como conferida. Se você
+                    alterar a data ou a descrição, a marca é removida e o
+                    dono precisa conferir de novo.
+                  </p>
+                )}
+
                 {erro && (
                   <AlertaErro
                     mensagem={erro}
@@ -751,7 +943,11 @@ export default function Ocorrencias() {
                   ) : (
                     <Save size={16} />
                   )}
-                  {ocupado ? "Salvando..." : "Salvar ocorrência"}
+                  {ocupado
+                    ? janela.arquivos.length > 0
+                      ? "Salvando e enviando fotos..."
+                      : "Salvando..."
+                    : "Salvar ocorrência"}
                 </button>
               </footer>
             </form>

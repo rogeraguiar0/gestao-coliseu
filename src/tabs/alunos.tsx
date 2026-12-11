@@ -1059,7 +1059,7 @@ export default function AlunosTab() {
             {painel.total} {painel.total === 1 ? "registro" : "registros"}
           </span>
         }
-        className="!p-0"
+        className=""
       >
         {/* Filtros e busca */}
         <div className="border-b border-coliseu-border px-4 pb-4 sm:px-5">
