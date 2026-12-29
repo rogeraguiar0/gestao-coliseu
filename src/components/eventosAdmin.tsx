@@ -1,355 +1,72 @@
+import { useEffect, useState, type FormEvent } from "react";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
 import { supabase } from "../lib/supabase";
-
-/* -------------------------------------------------------------------------- */
-/* Tipos                                                                      */
-/* -------------------------------------------------------------------------- */
-
-type EventoLinha = {
-  id: string;
-  titulo: string;
-  data: string;
-  local: string | null;
-  descricao: string | null;
-  valor_padrao: number;
-  participantes: number;
-  esperado: number;
-  recebido: number;
-  pendentes: number;
-};
-
-type Lista = {
-  total: number;
-  por_pagina: number;
-  proximos: number;
-  eventos: EventoLinha[];
-};
-
-type Participante = {
-  id: string;
-  aluno_id: string | null;
-  professor_id: string | null;
-  tipo: "aluno" | "professor" | "convidado";
-  convidado: boolean;
-  nome: string;
-  contato: string | null;
-  valor: number;
-  pago: boolean;
-  forma: string | null;
-  data_pagamento: string | null;
-  observacao: string | null;
-};
-
-type Detalhe = {
-  evento: {
-    id: string;
-    titulo: string;
-    data: string;
-    local: string | null;
-    descricao: string | null;
-    valor_padrao: number;
-  };
-  resumo: {
-    participantes: number;
-    esperado: number;
-    recebido: number;
-    pendentes: number;
-  };
-  participantes: Participante[];
-};
-
-type PessoaBusca = {
-  id: string;
-  nome: string;
-  apelido?: string | null;
-  telefone: string | null;
-  tipo: "aluno" | "professor";
-};
-
-type FormEvento = {
-  id?: string;
-  titulo: string;
-  data: string;
-  local: string;
-  descricao: string;
-  valor: string;
-};
-
-type FormParticipante = {
-  id?: string;
-  aluno_id: string | null;
-  professor_id: string | null;
-  tipo: "aluno" | "professor" | "convidado";
-  nome: string;
-  contato: string;
-  valor: string;
-  observacao: string;
-  pago: boolean;
-  forma: string;
-  data: string;
-  convidado: boolean;
-};
-
-type Janela =
-  | { tipo: "evento"; form: FormEvento }
-  | { tipo: "alunos" }
-  | { tipo: "participante"; form: FormParticipante };
+import { CAMPO_ROTULADO } from "../styles/classes";
+import { PAGAMENTOS } from "../utils/constants";
+import { br, dataExtensa, diaDaSemana, hoje, paraData } from "../utils/date";
+import { formatarContato, plural, reais, totalDePaginas } from "../utils/format";
+import Alert from "./ui/alert";
+import Button from "./ui/button";
+import FormSection from "./ui/formSection";
+import LoadState from "./ui/loadState";
+import Modal, { ModalHeader } from "./ui/modal";
+import PageHeader from "./ui/pageHeader";
+import Pagination from "./ui/pagination";
+import SearchInput from "./ui/searchInput";
+import StatCard from "./ui/statCard";
+import type {
+  CampoTextoProps,
+  Detalhe,
+  EventoDetalheProps,
+  FormEvento,
+  FormParticipante,
+  IndicadoresProps,
+  Janela,
+  JanelaEventoProps,
+  JanelaParticipanteProps,
+  JanelaPessoasProps,
+  Lista,
+  Participante,
+  RodapeModalProps,
+} from "../types/eventos";
+import type { PessoaBusca } from "../types/pessoas";
 
 /* -------------------------------------------------------------------------- */
 /* Constantes e utilitários                                                   */
 /* -------------------------------------------------------------------------- */
 
-const PAGAMENTOS: Record<string, string> = {
-  pix: "Pix",
-  dinheiro: "Dinheiro",
-  debito: "Débito",
-  credito: "Crédito",
-};
-
-const CAMPO =
-  "mt-1.5 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm text-zinc-800 outline-none transition placeholder:text-zinc-400 hover:border-zinc-300 focus:border-red-500 focus:ring-2 focus:ring-red-500/10 disabled:cursor-not-allowed disabled:bg-zinc-100";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500/30 disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PERIGO =
-  "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50";
-
-const reais = (v: number) =>
-  (v ?? 0).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-
-const dois = (n: number) => String(n).padStart(2, "0");
-
-const hoje = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-};
-
-const paraData = (data: string) => {
-  const [a, m, d] = data.split("-").map(Number);
-  return new Date(a, m - 1, d);
-};
-
-const dataExtensa = (data: string) =>
-  paraData(data).toLocaleDateString("pt-BR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
-const diaDaSemana = (data: string) =>
-  paraData(data).toLocaleDateString("pt-BR", {
-    weekday: "long",
-  });
-
-const br = (data: string) => data.split("-").reverse().join("/");
-
 const chave = (tipo: string, id: string) => `${tipo}:${id}`;
-
-const formatarContato = (t: string) =>
-  t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
 
 /* -------------------------------------------------------------------------- */
 /* Componentes visuais compartilhados                                         */
 /* -------------------------------------------------------------------------- */
 
-function Modal(props: {
-  titulo: string;
-  fecharNoFundo?: boolean;
-  aoFechar: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-    if (!dialogo) return;
-
-    if (!dialogo.open) dialogo.showModal();
-
-    return () => dialogo.close();
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={props.titulo}
-      className="m-auto max-h-[90vh] w-[min(680px,calc(100%-1.5rem))] overflow-hidden rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-800 shadow-2xl backdrop:bg-black/50"
-      onCancel={(e) => {
-        e.preventDefault();
-        props.aoFechar();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current && props.fecharNoFundo) {
-          props.aoFechar();
-        }
-      }}
-    >
-      <div className="flex max-h-[90vh] flex-col">{props.children}</div>
-    </dialog>
-  );
-}
-
-function CabecalhoModal(props: {
-  titulo: string;
-  descricao?: string;
-  aoFechar: () => void;
-}) {
-  return (
-    <header className="flex items-start justify-between gap-4 border-b border-zinc-100 px-5 py-4 sm:px-6">
-      <div className="min-w-0">
-        <h3 className="text-lg font-bold text-zinc-900">{props.titulo}</h3>
-        {props.descricao && (
-          <p className="mt-1 text-sm text-zinc-500">{props.descricao}</p>
-        )}
-      </div>
-
-      <button
-        type="button"
-        aria-label="Fechar janela"
-        onClick={props.aoFechar}
-        className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
-      >
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8">
-          <path d="m18 6-12 12M6 6l12 12" strokeLinecap="round" />
-        </svg>
-      </button>
-    </header>
-  );
-}
-
-function Erro({ texto }: { texto: string }) {
-  if (!texto) return null;
-
-  return (
-    <div
-      role="alert"
-      className="mb-4 flex items-start gap-2 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-    >
-      <span className="mt-0.5 font-bold">!</span>
-      <span>{texto}</span>
-    </div>
-  );
-}
-
-function Cabecalho(props: {
-  titulo: string;
-  descricao?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-zinc-900">
-          {props.titulo}
-        </h2>
-        {props.descricao && (
-          <p className="mt-1 text-sm text-zinc-500">{props.descricao}</p>
-        )}
-      </div>
-      {props.children}
-    </header>
-  );
-}
-
-function Indicador(props: {
-  titulo: string;
-  valor: string | number;
-  detalhe?: string;
-  alerta?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-        {props.titulo}
-      </p>
-      <p
-        className={`mt-2 text-xl font-bold tracking-tight sm:text-2xl ${props.alerta ? "text-red-600" : "text-zinc-900"
-          }`}
-      >
-        {props.valor}
-      </p>
-      {props.detalhe && (
-        <p className="mt-1 text-xs text-zinc-400">{props.detalhe}</p>
-      )}
-    </div>
-  );
-}
-
-function Indicadores({ itens }: {
-  itens: [string, string | number, boolean?][];
-}) {
+function Indicadores({ itens }: IndicadoresProps) {
   return (
     <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
       {itens.map(([rotulo, valor, alerta]) => (
-        <Indicador
+        <StatCard
           key={rotulo}
-          titulo={rotulo}
-          valor={valor}
-          alerta={alerta}
+          label={rotulo}
+          value={valor}
+          tone={alerta ? "highlight" : "default"}
         />
       ))}
     </div>
   );
 }
 
-function Secao(props: {
-  titulo: string;
-  descricao?: string;
-  children: ReactNode;
-}) {
+function RodapeModal(props: RodapeModalProps) {
   return (
-    <section className="space-y-3">
-      <div>
-        <h4 className="text-sm font-semibold text-zinc-800">{props.titulo}</h4>
-        {props.descricao && (
-          <p className="mt-0.5 text-xs text-zinc-500">{props.descricao}</p>
-        )}
-      </div>
-      {props.children}
-    </section>
-  );
-}
-
-function RodapeModal(props: {
-  children: ReactNode;
-}) {
-  return (
-    <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 bg-zinc-50 px-5 py-4 sm:px-6">
+    <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-coliseu-border bg-coliseu-background px-5 py-4 sm:px-6">
       {props.children}
     </footer>
   );
 }
 
-function CampoTexto(props: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  required?: boolean;
-  maxLength?: number;
-  type?: string;
-  min?: string;
-  step?: string;
-  max?: string;
-  autoFocus?: boolean;
-  disabled?: boolean;
-}) {
+function CampoTexto(props: CampoTextoProps) {
   return (
-    <label className="block text-sm font-medium text-zinc-700">
+    <label className="block text-sm font-medium text-coliseu-text">
       {props.label}
       <input
         type={props.type ?? "text"}
@@ -362,7 +79,7 @@ function CampoTexto(props: {
         autoFocus={props.autoFocus}
         disabled={props.disabled}
         placeholder={props.placeholder}
-        className={CAMPO}
+        className={CAMPO_ROTULADO}
         onChange={(e) => props.onChange(e.target.value)}
       />
     </label>
@@ -373,11 +90,7 @@ function CampoTexto(props: {
 /* Formulário do evento                                                       */
 /* -------------------------------------------------------------------------- */
 
-function JanelaEvento(props: {
-  inicial: FormEvento;
-  aoFechar: () => void;
-  aoSalvar: (id: string) => void;
-}) {
+function JanelaEvento(props: JanelaEventoProps) {
   const [form, setForm] = useState(props.inicial);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
@@ -403,16 +116,16 @@ function JanelaEvento(props: {
   }
 
   return (
-    <Modal titulo={form.id ? "Editar evento" : "Novo evento"} aoFechar={props.aoFechar}>
+    <Modal title={form.id ? "Editar evento" : "Novo evento"} onClose={props.aoFechar} size="lg">
       <form onSubmit={salvar} className="flex min-h-0 flex-col">
-        <CabecalhoModal
-          titulo={form.id ? "Editar evento" : "Novo evento"}
-          descricao="Configure as informações e os valores do evento."
-          aoFechar={props.aoFechar}
+        <ModalHeader
+          title={form.id ? "Editar evento" : "Novo evento"}
+          description="Configure as informações e os valores do evento."
+          onClose={props.aoFechar}
         />
 
         <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
-          <Secao titulo="Informações gerais" descricao="Identificação e programação do evento.">
+          <FormSection title="Informações gerais" description="Identificação e programação do evento.">
             <CampoTexto
               label="Título do evento"
               value={form.titulo}
@@ -449,40 +162,40 @@ function JanelaEvento(props: {
               placeholder="Local de realização"
               onChange={(local) => setForm({ ...form, local })}
             />
-          </Secao>
+          </FormSection>
 
-          <Secao titulo="Descrição" descricao="Informações adicionais para consulta.">
+          <FormSection title="Descrição" description="Informações adicionais para consulta.">
             <textarea
               rows={4}
               maxLength={2000}
               value={form.descricao}
               placeholder="Detalhes sobre o evento..."
-              className={`${CAMPO} resize-y`}
+              className={`${CAMPO_ROTULADO} resize-y`}
               onChange={(e) => setForm({ ...form, descricao: e.target.value })}
             />
-          </Secao>
+          </FormSection>
 
           {form.id && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-800">
+            <div className="rounded-lg border border-coliseu-warn/30 bg-coliseu-warn-light px-3 py-2.5 text-xs leading-5 text-coliseu-warn">
               Alterar o valor padrão não modifica os valores dos participantes já cadastrados. O novo valor será aplicado apenas às próximas inclusões.
             </div>
           )}
 
-          <Erro texto={erro} />
+          <Alert message={erro} />
         </div>
 
         <RodapeModal>
-          <button
+          <Button
             type="button"
             disabled={ocupado}
-            className={BOTAO_SECUNDARIO}
+            variant="secondary"
             onClick={props.aoFechar}
           >
             Cancelar
-          </button>
-          <button disabled={ocupado} className={BOTAO_PRIMARIO}>
+          </Button>
+          <Button disabled={ocupado} variant="primary">
             {ocupado ? "Salvando..." : "Salvar evento"}
-          </button>
+          </Button>
         </RodapeModal>
       </form>
     </Modal>
@@ -493,12 +206,7 @@ function JanelaEvento(props: {
 /* Inclusão de alunos e professores                                           */
 /* -------------------------------------------------------------------------- */
 
-function JanelaPessoas(props: {
-  eventoId: string;
-  jaNoEvento: Set<string>;
-  aoFechar: () => void;
-  aoSalvar: (qtd: number) => void;
-}) {
+function JanelaPessoas(props: JanelaPessoasProps) {
   const [busca, setBusca] = useState("");
   const [resultado, setResultado] = useState<PessoaBusca[] | null>(null);
   const [escolhidos, setEscolhidos] = useState<Map<string, PessoaBusca>>(new Map());
@@ -553,37 +261,24 @@ function JanelaPessoas(props: {
   }
 
   return (
-    <Modal titulo="Adicionar pessoas" aoFechar={props.aoFechar}>
-      <CabecalhoModal
-        titulo="Adicionar pessoas"
-        descricao="Selecione alunos e professores para incluir no evento."
-        aoFechar={props.aoFechar}
+    <Modal title="Adicionar pessoas" onClose={props.aoFechar} size="lg">
+      <ModalHeader
+        title="Adicionar pessoas"
+        description="Selecione alunos e professores para incluir no evento."
+        onClose={props.aoFechar}
       />
 
       <div className="flex min-h-0 flex-1 flex-col px-5 py-4 sm:px-6">
-        <div className="relative mb-3">
-          <input
-            type="search"
-            autoFocus
-            aria-label="Buscar pessoa"
-            placeholder="Buscar pelo nome..."
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            className={`${CAMPO} pl-10`}
-          />
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m16 16 4 4" strokeLinecap="round" />
-          </svg>
-        </div>
+        <SearchInput
+          autoFocus
+          label="Buscar pessoa"
+          placeholder="Buscar pelo nome..."
+          value={busca}
+          onChange={setBusca}
+          className="mb-3"
+        />
 
-        <div className="min-h-40 flex-1 overflow-y-auto rounded-xl border border-zinc-200">
+        <div className="min-h-40 flex-1 overflow-y-auto rounded-xl border border-coliseu-border">
           {resultado?.map((pessoa) => {
             const k = chave(pessoa.tipo, pessoa.id);
             const jaEsta = props.jaNoEvento.has(k);
@@ -591,35 +286,35 @@ function JanelaPessoas(props: {
             return (
               <label
                 key={k}
-                className={`flex items-center gap-3 border-b border-zinc-100 px-3 py-3 last:border-0 ${jaEsta
-                    ? "cursor-not-allowed bg-zinc-50 text-zinc-400"
-                    : "cursor-pointer transition hover:bg-zinc-50"
+                className={`flex items-center gap-3 border-b border-coliseu-border px-3 py-3 last:border-0 ${jaEsta
+                    ? "cursor-not-allowed bg-coliseu-background text-coliseu-muted"
+                    : "cursor-pointer transition hover:bg-coliseu-raised"
                   }`}
               >
                 <input
                   type="checkbox"
-                  className="h-4 w-4 shrink-0 accent-red-600"
+                  className="h-4 w-4 shrink-0 accent-coliseu-red"
                   disabled={jaEsta}
                   checked={jaEsta || escolhidos.has(k)}
                   onChange={() => alternar(pessoa)}
                 />
 
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-medium text-zinc-800">
+                  <span className="block break-words text-sm font-medium text-coliseu-text">
                     {pessoa.nome}
                     {pessoa.apelido && (
-                      <span className="ml-1 font-normal text-zinc-400">
+                      <span className="ml-1 font-normal text-coliseu-muted">
                         “{pessoa.apelido}”
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block text-xs text-zinc-500">
+                  <span className="mt-0.5 block text-xs text-coliseu-muted">
                     {pessoa.tipo === "professor" ? "Professor" : "Aluno"}
                   </span>
                 </span>
 
                 {jaEsta && (
-                  <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-medium text-zinc-500">
+                  <span className="shrink-0 rounded-full bg-coliseu-raised px-2 py-1 text-[10px] font-medium text-coliseu-muted">
                     Já incluído
                   </span>
                 )}
@@ -628,49 +323,49 @@ function JanelaPessoas(props: {
           })}
 
           {resultado && resultado.length === 0 && (
-            <p className="px-4 py-8 text-center text-sm text-zinc-500">
+            <p className="px-4 py-8 text-center text-sm text-coliseu-muted">
               Nenhum aluno ou professor ativo encontrado.
             </p>
           )}
 
           {!resultado && (
-            <p className="px-4 py-8 text-center text-sm text-zinc-500">
+            <p className="px-4 py-8 text-center text-sm text-coliseu-muted">
               Carregando pessoas...
             </p>
           )}
         </div>
 
         {resultado?.length === 30 && (
-          <p className="mt-2 text-xs text-zinc-400">
+          <p className="mt-2 text-xs text-coliseu-muted">
             Exibindo os 30 primeiros resultados. Refine a busca para localizar outras pessoas.
           </p>
         )}
 
-        <Erro texto={erro} />
+        <Alert message={erro} className="mt-3" />
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm text-zinc-500">
-            <strong className="text-zinc-800">{escolhidos.size}</strong>{" "}
+          <span className="text-sm text-coliseu-muted">
+            <strong className="text-coliseu-text">{escolhidos.size}</strong>{" "}
             {escolhidos.size === 1 ? "pessoa selecionada" : "pessoas selecionadas"}
           </span>
 
           <div className="flex gap-2">
-            <button
+            <Button
               type="button"
               disabled={ocupado}
-              className={BOTAO_SECUNDARIO}
+              variant="secondary"
               onClick={props.aoFechar}
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={ocupado || escolhidos.size === 0}
-              className={BOTAO_PRIMARIO}
+              variant="primary"
               onClick={adicionar}
             >
               {ocupado ? "Adicionando..." : "Adicionar"}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -682,12 +377,7 @@ function JanelaPessoas(props: {
 /* Cadastro e edição de participante                                          */
 /* -------------------------------------------------------------------------- */
 
-function JanelaParticipante(props: {
-  eventoId: string;
-  inicial: FormParticipante;
-  aoFechar: () => void;
-  aoSalvar: () => void;
-}) {
+function JanelaParticipante(props: JanelaParticipanteProps) {
   const [form, setForm] = useState(props.inicial);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
@@ -737,17 +427,17 @@ function JanelaParticipante(props: {
   }
 
   return (
-    <Modal titulo={titulo} aoFechar={props.aoFechar}>
+    <Modal title={titulo} onClose={props.aoFechar} size="lg">
       <form onSubmit={salvar} className="flex min-h-0 flex-col">
-        <CabecalhoModal
-          titulo={novo ? "Adicionar convidado" : "Participante"}
-          descricao={novo ? "Cadastre uma pessoa externa ao sistema." : form.nome}
-          aoFechar={props.aoFechar}
+        <ModalHeader
+          title={novo ? "Adicionar convidado" : "Participante"}
+          description={novo ? "Cadastre uma pessoa externa ao sistema." : form.nome}
+          onClose={props.aoFechar}
         />
 
         <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
           {form.convidado ? (
-            <Secao titulo="Dados do convidado">
+            <FormSection title="Dados do convidado">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <CampoTexto
                   label="Nome"
@@ -765,18 +455,18 @@ function JanelaParticipante(props: {
                   onChange={(contato) => setForm({ ...form, contato })}
                 />
               </div>
-            </Secao>
+            </FormSection>
           ) : (
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-              <p className="font-semibold text-zinc-800">{form.nome}</p>
-              <p className="mt-1 text-xs text-zinc-500">
+            <div className="rounded-lg border border-coliseu-border bg-coliseu-background p-3">
+              <p className="font-semibold text-coliseu-text">{form.nome}</p>
+              <p className="mt-1 text-xs text-coliseu-muted">
                 {form.tipo === "professor" ? "Professor" : "Aluno"}
                 {form.contato ? ` · ${formatarContato(form.contato)}` : ""}
               </p>
             </div>
           )}
 
-          <Secao titulo="Valor e observações">
+          <FormSection title="Valor e observações">
             <div className="sm:w-1/2">
               <CampoTexto
                 label="Valor (R$)"
@@ -787,54 +477,54 @@ function JanelaParticipante(props: {
                 value={form.valor}
                 onChange={(valor) => setForm({ ...form, valor })}
               />
-              <p className="mt-1.5 text-xs text-zinc-400">
+              <p className="mt-1.5 text-xs text-coliseu-muted">
                 Utilize 0 para isentar o participante. Valores zerados não ficam como pendentes.
               </p>
             </div>
 
-            <label className="block text-sm font-medium text-zinc-700">
+            <label className="block text-sm font-medium text-coliseu-text">
               Observação
               <textarea
                 rows={3}
                 maxLength={500}
                 value={form.observacao}
                 placeholder="Ex.: pediu camisa tamanho M"
-                className={`${CAMPO} resize-y`}
+                className={`${CAMPO_ROTULADO} resize-y`}
                 onChange={(e) =>
                   setForm({ ...form, observacao: e.target.value })
                 }
               />
             </label>
-          </Secao>
+          </FormSection>
 
-          <Secao titulo="Pagamento">
-            <div className="rounded-xl border border-zinc-200 p-4">
+          <FormSection title="Pagamento">
+            <div className="rounded-xl border border-coliseu-border p-4">
               <label className="flex cursor-pointer items-center gap-3">
                 <input
                   type="checkbox"
                   checked={form.pago}
-                  className="h-4 w-4 accent-red-600"
+                  className="h-4 w-4 accent-coliseu-red"
                   onChange={(e) =>
                     setForm({ ...form, pago: e.target.checked })
                   }
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-zinc-800">
+                  <span className="block text-sm font-semibold text-coliseu-text">
                     Pagamento recebido
                   </span>
-                  <span className="mt-0.5 block text-xs text-zinc-500">
+                  <span className="mt-0.5 block text-xs text-coliseu-muted">
                     Marque esta opção caso o participante já tenha pago.
                   </span>
                 </span>
               </label>
 
               {form.pago && (
-                <div className="mt-4 grid grid-cols-1 gap-4 border-t border-zinc-100 pt-4 sm:grid-cols-2">
-                  <label className="block text-sm font-medium text-zinc-700">
+                <div className="mt-4 grid grid-cols-1 gap-4 border-t border-coliseu-border pt-4 sm:grid-cols-2">
+                  <label className="block text-sm font-medium text-coliseu-text">
                     Forma de pagamento
                     <select
                       value={form.forma}
-                      className={CAMPO}
+                      className={CAMPO_ROTULADO}
                       onChange={(e) =>
                         setForm({ ...form, forma: e.target.value })
                       }
@@ -858,35 +548,36 @@ function JanelaParticipante(props: {
                 </div>
               )}
             </div>
-          </Secao>
+          </FormSection>
 
-          <Erro texto={erro} />
+          <Alert message={erro} />
         </div>
 
         <RodapeModal>
           {!novo && (
-            <button
+            <Button
               type="button"
               disabled={ocupado}
-              className={`${BOTAO_PERIGO} mr-auto`}
+              variant="danger"
+              className="mr-auto"
               onClick={remover}
             >
               Remover participante
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
             disabled={ocupado}
-            className={BOTAO_SECUNDARIO}
+            variant="secondary"
             onClick={props.aoFechar}
           >
             Cancelar
-          </button>
+          </Button>
 
-          <button disabled={ocupado} className={BOTAO_PRIMARIO}>
+          <Button disabled={ocupado} variant="primary">
             {ocupado ? "Salvando..." : "Salvar"}
-          </button>
+          </Button>
         </RodapeModal>
       </form>
     </Modal>
@@ -897,10 +588,7 @@ function JanelaParticipante(props: {
 /* Detalhes do evento                                                         */
 /* -------------------------------------------------------------------------- */
 
-function EventoDetalhe(props: {
-  id: string;
-  aoVoltar: () => void;
-}) {
+function EventoDetalhe(props: EventoDetalheProps) {
   const [dados, setDados] = useState<Detalhe | null>(null);
   const [versao, setVersao] = useState(0);
   const [janela, setJanela] = useState<Janela | null>(null);
@@ -975,31 +663,23 @@ function EventoDetalhe(props: {
 
   if (!dados) {
     return (
-      <div className="rounded-xl border border-zinc-200 bg-white p-5">
+      <div className="rounded-xl border border-coliseu-border bg-coliseu-surface p-5">
         <button
           type="button"
-          className="mb-4 text-sm font-medium text-zinc-500 transition hover:text-red-600"
+          className="mb-4 text-sm font-medium text-coliseu-muted transition hover:text-coliseu-red-bright"
           onClick={props.aoVoltar}
         >
           ← Voltar para eventos
         </button>
 
-        {erro ? (
-          <>
-            <Erro texto={erro} />
-            <button
-              className={BOTAO_SECUNDARIO}
-              onClick={() => {
-                setErro("");
-                recarregar();
-              }}
-            >
-              Tentar novamente
-            </button>
-          </>
-        ) : (
-          <p className="text-sm text-zinc-500">Carregando evento...</p>
-        )}
+        <LoadState
+          message="Carregando evento..."
+          error={erro}
+          onRetry={() => {
+            setErro("");
+            recarregar();
+          }}
+        />
       </div>
     );
   }
@@ -1021,29 +701,29 @@ function EventoDetalhe(props: {
     <section className="w-full space-y-5">
       <button
         type="button"
-        className="inline-flex items-center gap-2 text-sm font-medium text-zinc-500 transition hover:text-red-600"
+        className="inline-flex items-center gap-2 text-sm font-medium text-coliseu-muted transition hover:text-coliseu-red-bright"
         onClick={props.aoVoltar}
       >
         <span>←</span> Voltar para eventos
       </button>
 
-      <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-6">
+      <div className="rounded-xl border border-coliseu-border bg-coliseu-surface p-5 sm:p-6">
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="min-w-0">
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-red-700">
+              <span className="rounded-full bg-coliseu-red-light px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-coliseu-red-bright">
                 Evento
               </span>
-              <span className="text-xs text-zinc-400">
+              <span className="text-xs text-coliseu-muted">
                 {diaDaSemana(evento.data)}
               </span>
             </div>
 
-            <h2 className="break-words text-2xl font-bold tracking-tight text-zinc-900">
+            <h2 className="break-words text-2xl font-bold tracking-tight text-coliseu-text">
               {evento.titulo}
             </h2>
 
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-zinc-500">
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-coliseu-muted">
               <span className="inline-flex items-center gap-1.5">
                 <span>◷</span>
                 {dataExtensa(evento.data)}
@@ -1058,10 +738,10 @@ function EventoDetalhe(props: {
           </div>
 
           <div className="flex shrink-0 gap-2">
-            <button
+            <Button
               type="button"
               disabled={ocupado}
-              className={BOTAO_SECUNDARIO}
+              variant="secondary"
               onClick={() =>
                 setJanela({
                   tipo: "evento",
@@ -1077,12 +757,12 @@ function EventoDetalhe(props: {
               }
             >
               Editar
-            </button>
+            </Button>
 
             <button
               type="button"
               disabled={ocupado}
-              className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+              className="rounded-lg border border-coliseu-red/40 px-3 py-2 text-sm font-medium text-coliseu-red-bright transition hover:bg-coliseu-red-light disabled:opacity-50"
               onClick={excluir}
             >
               Excluir
@@ -1091,8 +771,8 @@ function EventoDetalhe(props: {
         </header>
 
         {evento.descricao && (
-          <div className="mt-5 border-t border-zinc-100 pt-4">
-            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-zinc-600">
+          <div className="mt-5 border-t border-coliseu-border pt-4">
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-coliseu-muted">
               {evento.descricao}
             </p>
           </div>
@@ -1108,41 +788,34 @@ function EventoDetalhe(props: {
         ]}
       />
 
-      {aviso && (
-        <div
-          role="status"
-          className="rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
-        >
-          {aviso}
-        </div>
-      )}
+      <Alert type="success" message={aviso} />
 
-      {!janela && <Erro texto={erro} />}
+      {!janela && <Alert message={erro} />}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-        <header className="flex flex-col justify-between gap-3 border-b border-zinc-100 p-4 sm:flex-row sm:items-center sm:p-5">
+      <div className="overflow-hidden rounded-xl border border-coliseu-border bg-coliseu-surface">
+        <header className="flex flex-col justify-between gap-3 border-b border-coliseu-border p-4 sm:flex-row sm:items-center sm:p-5">
           <div>
-            <h3 className="font-bold text-zinc-900">Participantes</h3>
-            <p className="mt-1 text-xs text-zinc-500">
+            <h3 className="font-bold text-coliseu-text">Participantes</h3>
+            <p className="mt-1 text-xs text-coliseu-muted">
               Valor padrão por participante: {reais(evento.valor_padrao)}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
               type="button"
-              className={BOTAO_SECUNDARIO}
+              variant="secondary"
               onClick={() => {
                 setAviso("");
                 setJanela({ tipo: "alunos" });
               }}
             >
               + Alunos e professores
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              className={BOTAO_PRIMARIO}
+              variant="primary"
               onClick={() => {
                 setAviso("");
                 setJanela({
@@ -1164,12 +837,12 @@ function EventoDetalhe(props: {
               }}
             >
               + Convidado
-            </button>
+            </Button>
           </div>
         </header>
 
         {participantes.length > 0 ? (
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-coliseu-border">
             {participantes.map((p) => {
               const isento = !p.pago && p.valor === 0;
 
@@ -1182,7 +855,7 @@ function EventoDetalhe(props: {
               return (
                 <div
                   key={p.id}
-                  className="flex flex-col gap-3 px-4 py-4 transition hover:bg-zinc-50/70 sm:flex-row sm:items-center sm:px-5"
+                  className="flex flex-col gap-3 px-4 py-4 transition hover:bg-coliseu-raised/70 sm:flex-row sm:items-center sm:px-5"
                 >
                   <button
                     type="button"
@@ -1197,10 +870,10 @@ function EventoDetalhe(props: {
                   >
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${p.pago
-                          ? "bg-emerald-50 text-emerald-700"
+                          ? "bg-coliseu-ok-light text-coliseu-ok"
                           : isento
-                            ? "bg-zinc-100 text-zinc-500"
-                            : "bg-red-50 text-red-600"
+                            ? "bg-coliseu-raised text-coliseu-muted"
+                            : "bg-coliseu-red-light text-coliseu-red-bright"
                         }`}
                     >
                       {p.nome.trim().charAt(0).toUpperCase() || "?"}
@@ -1208,30 +881,30 @@ function EventoDetalhe(props: {
 
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="break-words text-sm font-semibold text-zinc-800">
+                        <span className="break-words text-sm font-semibold text-coliseu-text">
                           {p.nome}
                         </span>
 
                         {p.tipo !== "aluno" && (
-                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-500">
+                          <span className="rounded-full bg-coliseu-raised px-2 py-0.5 text-[10px] font-semibold uppercase text-coliseu-muted">
                             {p.tipo === "professor" ? "Professor" : "Convidado"}
                           </span>
                         )}
                       </span>
 
                       {p.convidado && p.contato && (
-                        <span className="mt-0.5 block break-words text-xs text-zinc-500">
+                        <span className="mt-0.5 block break-words text-xs text-coliseu-muted">
                           {p.contato}
                         </span>
                       )}
 
                       {p.observacao && (
-                        <span className="mt-0.5 block line-clamp-1 break-words text-xs text-zinc-400">
+                        <span className="mt-0.5 block line-clamp-1 break-words text-xs text-coliseu-muted">
                           {p.observacao}
                         </span>
                       )}
 
-                      <span className="mt-1 block text-xs text-zinc-500">
+                      <span className="mt-1 block text-xs text-coliseu-muted">
                         {p.pago
                           ? `Pago em ${br(p.data_pagamento!)} · ${PAGAMENTOS[p.forma ?? ""] ?? p.forma
                           }`
@@ -1245,17 +918,17 @@ function EventoDetalhe(props: {
                   <div className="flex items-center justify-between gap-3 sm:justify-end">
                     <div className="text-right">
                       <p
-                        className={`text-sm font-bold ${isento ? "text-zinc-400" : "text-zinc-900"
+                        className={`text-sm font-bold ${isento ? "text-coliseu-muted" : "text-coliseu-text"
                           }`}
                       >
                         {isento ? "Isento" : reais(p.valor)}
                       </p>
                       <span
                         className={`text-[11px] font-semibold ${p.pago
-                            ? "text-emerald-600"
+                            ? "text-coliseu-ok"
                             : isento
-                              ? "text-zinc-400"
-                              : "text-red-600"
+                              ? "text-coliseu-muted"
+                              : "text-coliseu-red-bright"
                           }`}
                       >
                         {status}
@@ -1265,7 +938,7 @@ function EventoDetalhe(props: {
                     {!p.pago && !isento && (
                       <button
                         type="button"
-                        className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                        className="rounded-lg bg-coliseu-ok-light px-3 py-2 text-xs font-semibold text-coliseu-ok transition hover:bg-coliseu-ok-light"
                         onClick={() =>
                           setJanela({
                             tipo: "participante",
@@ -1283,7 +956,7 @@ function EventoDetalhe(props: {
                     <button
                       type="button"
                       aria-label={`Editar ${p.nome}`}
-                      className="rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+                      className="rounded-lg p-2 text-coliseu-muted transition hover:bg-coliseu-raised hover:text-coliseu-text"
                       onClick={() =>
                         setJanela({
                           tipo: "participante",
@@ -1308,13 +981,13 @@ function EventoDetalhe(props: {
           </div>
         ) : (
           <div className="px-5 py-12 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-xl text-zinc-400">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-coliseu-raised text-xl text-coliseu-muted">
               +
             </div>
-            <p className="mt-3 font-semibold text-zinc-800">
+            <p className="mt-3 font-semibold text-coliseu-text">
               Nenhum participante cadastrado
             </p>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-coliseu-muted">
               Adicione alunos, professores ou convidados para começar.
             </p>
           </div>
@@ -1412,87 +1085,74 @@ export default function EventosAdmin() {
 
   if (!lista) {
     return (
-      <div className="rounded-xl border border-zinc-200 bg-white p-5">
-        {erro ? (
-          <>
-            <Erro texto={erro} />
-            <button
-              className={BOTAO_SECUNDARIO}
-              onClick={() => {
-                setErro("");
-                setVersao((v) => v + 1);
-              }}
-            >
-              Tentar novamente
-            </button>
-          </>
-        ) : (
-          <p className="text-sm text-zinc-500">Carregando eventos...</p>
-        )}
-      </div>
+      <LoadState
+        message="Carregando eventos..."
+        error={erro}
+        onRetry={() => {
+          setErro("");
+          setVersao((v) => v + 1);
+        }}
+      />
     );
   }
 
-  const paginas = Math.max(1, Math.ceil(lista.total / lista.por_pagina));
+  const paginas = totalDePaginas(lista.total, lista.por_pagina);
 
   return (
     <section className="w-full">
-      <Cabecalho
-        titulo="Eventos"
-        descricao="Gerencie eventos, participantes e recebimentos."
-      >
-        <button
-          type="button"
-          className={BOTAO_PRIMARIO}
-          onClick={() =>
-            setJanela({
-              titulo: "",
-              data: hoje(),
-              local: "",
-              descricao: "",
-              valor: "",
-            })
-          }
-        >
-          <span className="text-lg leading-none">+</span>
-          Novo evento
-        </button>
-      </Cabecalho>
+      <PageHeader
+        title="Eventos"
+        description="Gerencie eventos, participantes e recebimentos."
+        action={
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() =>
+              setJanela({
+                titulo: "",
+                data: hoje(),
+                local: "",
+                descricao: "",
+                valor: "",
+              })
+            }
+          >
+            <span className="text-lg leading-none">+</span>
+            Novo evento
+          </Button>
+        }
+      />
 
-      <Erro texto={erro} />
+      <Alert message={erro} className="mb-4" />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Indicador titulo="Eventos cadastrados" valor={lista.total} />
-        <Indicador titulo="Próximos eventos" valor={lista.proximos} />
-        <div className="col-span-2 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:col-span-1">
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Exibição
-          </p>
-          <p className="mt-2 text-xl font-bold text-zinc-900">
-            {lista.eventos.length}
-          </p>
-          <p className="mt-1 text-xs text-zinc-400">
-            Eventos nesta página
-          </p>
+        <StatCard label="Eventos cadastrados" value={lista.total} />
+        <StatCard label="Próximos eventos" value={lista.proximos} />
+        <div className="col-span-2 sm:col-span-1">
+          <StatCard
+            label="Exibição"
+            value={lista.eventos.length}
+            description="Eventos nesta página"
+          />
         </div>
       </div>
 
       <div
-        className={`overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm transition-opacity ${atualizando ? "opacity-60" : "opacity-100"
+        className={`overflow-hidden rounded-xl border border-coliseu-border bg-coliseu-surface transition-opacity ${atualizando ? "opacity-60" : "opacity-100"
           }`}
         aria-busy={atualizando}
       >
-        <header className="flex items-center justify-between border-b border-zinc-100 px-4 py-3 sm:px-5">
-          <h3 className="text-sm font-bold text-zinc-800">
+        <header className="flex items-center justify-between border-b border-coliseu-border px-4 py-3 sm:px-5">
+          <h3 className="text-sm font-bold text-coliseu-text">
             Eventos cadastrados
           </h3>
-          <span className="text-xs text-zinc-400">
+          <span className="text-xs text-coliseu-muted">
             Página {pagina} de {paginas}
           </span>
         </header>
 
         {lista.eventos.length > 0 ? (
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-coliseu-border">
             {lista.eventos.map((evento) => {
               const falta = evento.esperado - evento.recebido;
 
@@ -1501,12 +1161,12 @@ export default function EventosAdmin() {
                   key={evento.id}
                   type="button"
                   onClick={() => setAberto(evento.id)}
-                  className="group flex w-full flex-col gap-4 p-4 text-left transition hover:bg-zinc-50 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                  className="group flex w-full flex-col gap-4 p-4 text-left transition hover:bg-coliseu-raised sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                   <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-red-50 text-red-700">
+                    <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-coliseu-red-light text-coliseu-red-bright">
                       <span className="text-lg font-bold leading-none">
-                        {dois(paraData(evento.data).getDate()).replace(/^0/, "")}
+                        {paraData(evento.data).getDate()}
                       </span>
                       <span className="mt-1 text-[9px] font-bold uppercase tracking-wide">
                         {paraData(evento.data).toLocaleDateString("pt-BR", {
@@ -1516,27 +1176,27 @@ export default function EventosAdmin() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <h4 className="break-words font-bold text-zinc-900 transition group-hover:text-red-600">
+                      <h4 className="break-words font-bold text-coliseu-text transition group-hover:text-coliseu-red-bright">
                         {evento.titulo}
                       </h4>
 
-                      <p className="mt-1 break-words text-xs text-zinc-500">
+                      <p className="mt-1 break-words text-xs text-coliseu-muted">
                         {dataExtensa(evento.data)}
                         {evento.local ? ` · ${evento.local}` : ""}
                       </p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600">
+                        <span className="rounded-full bg-coliseu-raised px-2 py-1 text-[10px] font-semibold text-coliseu-muted">
                           {evento.participantes}{" "}
                           {evento.participantes === 1 ? "participante" : "participantes"}
                         </span>
 
                         {evento.pendentes > 0 ? (
-                          <span className="rounded-full bg-red-50 px-2 py-1 text-[10px] font-semibold text-red-600">
+                          <span className="rounded-full bg-coliseu-red-light px-2 py-1 text-[10px] font-semibold text-coliseu-red-bright">
                             {evento.pendentes} pendente{evento.pendentes === 1 ? "" : "s"}
                           </span>
                         ) : (
-                          <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
+                          <span className="rounded-full bg-coliseu-ok-light px-2 py-1 text-[10px] font-semibold text-coliseu-ok">
                             Sem pendências
                           </span>
                         )}
@@ -1544,20 +1204,20 @@ export default function EventosAdmin() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 border-t border-zinc-100 pt-3 sm:min-w-36 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+                  <div className="flex items-center justify-between gap-4 border-t border-coliseu-border pt-3 sm:min-w-36 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
                     <div className="sm:text-right">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-coliseu-muted">
                         Recebido
                       </p>
-                      <p className="mt-0.5 text-sm font-bold text-zinc-900">
+                      <p className="mt-0.5 text-sm font-bold text-coliseu-text">
                         {reais(evento.recebido)}
                       </p>
-                      <p className="mt-0.5 text-xs text-zinc-400">
+                      <p className="mt-0.5 text-xs text-coliseu-muted">
                         de {reais(evento.esperado)}
                       </p>
                     </div>
 
-                    <span className="text-lg text-zinc-300 transition group-hover:translate-x-1 group-hover:text-red-600">
+                    <span className="text-lg text-coliseu-muted transition group-hover:translate-x-1 group-hover:text-coliseu-red-bright">
                       →
                     </span>
                   </div>
@@ -1571,18 +1231,19 @@ export default function EventosAdmin() {
           </div>
         ) : (
           <div className="px-5 py-14 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-2xl text-zinc-400">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-coliseu-raised text-2xl text-coliseu-muted">
               ◷
             </div>
-            <h3 className="mt-4 font-bold text-zinc-800">
+            <h3 className="mt-4 font-bold text-coliseu-text">
               Nenhum evento cadastrado
             </h3>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-coliseu-muted">
               Crie um evento para começar a gerenciar participantes e pagamentos.
             </p>
-            <button
+            <Button
               type="button"
-              className={`${BOTAO_PRIMARIO} mt-4`}
+              variant="primary"
+              className="mt-4"
               onClick={() =>
                 setJanela({
                   titulo: "",
@@ -1594,47 +1255,23 @@ export default function EventosAdmin() {
               }
             >
               + Criar primeiro evento
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
-      <footer className="mt-4 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-zinc-500">
-          {lista.total === 0
+      <Pagination
+        page={pagina}
+        totalPages={paginas}
+        onPageChange={setPagina}
+        disabled={atualizando}
+        summary={
+          lista.total === 0
             ? "Nenhum evento cadastrado."
-            : `Exibindo ${lista.eventos.length} de ${lista.total} ${lista.total === 1 ? "evento" : "eventos"
-            }`}
-        </p>
-
-        {paginas > 1 && (
-          <div className="flex items-center justify-between gap-3 sm:justify-end">
-            <button
-              type="button"
-              aria-label="Página anterior"
-              className={BOTAO_SECUNDARIO}
-              disabled={atualizando || pagina <= 1}
-              onClick={() => setPagina((p) => p - 1)}
-            >
-              ← Anterior
-            </button>
-
-            <span className="whitespace-nowrap text-xs font-medium text-zinc-500">
-              {pagina} / {paginas}
-            </span>
-
-            <button
-              type="button"
-              aria-label="Próxima página"
-              className={BOTAO_SECUNDARIO}
-              disabled={atualizando || pagina >= paginas}
-              onClick={() => setPagina((p) => p + 1)}
-            >
-              Próxima →
-            </button>
-          </div>
-        )}
-      </footer>
+            : `Exibindo ${lista.eventos.length} de ${plural(lista.total, "evento", "eventos")}`
+        }
+        className="mt-4 rounded-xl border"
+      />
 
       {janela && (
         <JanelaEvento

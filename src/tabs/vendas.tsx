@@ -1,16 +1,7 @@
-
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import {
-  AlertCircle,
   Archive,
   Check,
-  ChevronLeft,
   ChevronRight,
   CircleDollarSign,
   History,
@@ -27,69 +18,36 @@ import {
   Trash2,
   UserRound,
   Users,
-  X,
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
+import { CAMPO_ROTULADO } from "../styles/classes";
+import { PAGAMENTOS } from "../utils/constants";
+import { br } from "../utils/date";
+import { plural, reais, totalDePaginas } from "../utils/format";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
+import LoadState from "../components/ui/loadState";
+import Modal, { ModalHeader } from "../components/ui/modal";
 import PageHeader from "../components/ui/pageHeader";
+import Pagination from "../components/ui/pagination";
+import SearchInput from "../components/ui/searchInput";
 import SectionCard from "../components/ui/sectionCard";
-
-type Produto = {
-  id: string;
-  nome: string;
-  preco: number;
-  ativo: boolean;
-  vendidos: number;
-  estoque: number;
-};
-
-type ItemVenda = {
-  nome: string;
-  quantidade: number;
-  preco_unitario: number;
-};
-
-type Venda = {
-  id: string;
-  data: string;
-  comprador: string | null;
-  aluno: boolean;
-  professor: boolean;
-  forma: string;
-  total: number;
-  observacao: string | null;
-  estornada: boolean;
-  estorno_motivo: string | null;
-  itens: ItemVenda[];
-};
-
-type Historico = {
-  resumo: {
-    vendido_mes: number;
-    vendas_mes: number;
-  };
-  total: number;
-  por_pagina: number;
-  vendas: Venda[];
-};
-
-type PessoaBusca = {
-  id: string;
-  nome: string;
-  apelido?: string | null;
-  telefone: string | null;
-  tipo: "aluno" | "professor";
-};
-
-type Vista = "nova" | "historico" | "produtos";
-
-type FormProduto = {
-  id?: string;
-  nome: string;
-  preco: string;
-  estoque: string;
-  ativo: boolean;
-};
+import StatCard from "../components/ui/statCard";
+import type {
+  EtiquetaProps,
+  FormProduto,
+  Historico,
+  HistoricoVendasProps,
+  ItemVenda,
+  ListaProdutosProps,
+  NovaVendaProps,
+  Produto,
+  SeletorPessoaProps,
+  Venda,
+  Vista,
+} from "../types/vendas";
+import type { PessoaBusca } from "../types/pessoas";
 
 const VISTAS: {
   id: Vista;
@@ -117,30 +75,6 @@ const VISTAS: {
     },
   ];
 
-const PAGAMENTOS: Record<string, string> = {
-  pix: "Pix",
-  dinheiro: "Dinheiro",
-  debito: "Débito",
-  credito: "Crédito",
-};
-
-const CAMPO =
-  "mt-1.5 w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-neutral-400 focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10 disabled:cursor-not-allowed disabled:bg-coliseu-background disabled:opacity-70";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 py-2.5 text-sm font-medium text-coliseu-text transition hover:border-neutral-300 hover:bg-coliseu-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-const reais = (valor: number) =>
-  valor.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-
-const br = (data: string) => data.split("-").reverse().join("/");
-
 const resumoItens = (itens: ItemVenda[]) =>
   itens.map((item) => `${item.quantidade}x ${item.nome}`).join(", ");
 
@@ -152,64 +86,15 @@ function cx(...classes: (string | false | undefined | null)[]) {
 /* Componentes auxiliares                                                     */
 /* -------------------------------------------------------------------------- */
 
-function Erro({
-  texto,
-  aoFechar,
-}: {
-  texto: string;
-  aoFechar?: () => void;
-}) {
-  if (!texto) return null;
-
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-    >
-      <AlertCircle size={17} className="mt-0.5 shrink-0" />
-
-      <span className="min-w-0 flex-1">{texto}</span>
-
-      {aoFechar && (
-        <button
-          type="button"
-          aria-label="Fechar aviso"
-          onClick={aoFechar}
-          className="shrink-0 rounded-md p-0.5 transition hover:bg-red-100"
-        >
-          <X size={16} />
-        </button>
-      )}
-    </div>
-  );
-}
-
-function Sucesso({ texto }: { texto: string }) {
-  if (!texto) return null;
-
-  return (
-    <div
-      role="status"
-      className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700"
-    >
-      <Check size={17} className="mt-0.5 shrink-0" />
-      <span>{texto}</span>
-    </div>
-  );
-}
-
 function Etiqueta({
   children,
   tipo = "neutro",
-}: {
-  children: ReactNode;
-  tipo?: "neutro" | "sucesso" | "alerta" | "erro";
-}) {
+}: EtiquetaProps) {
   const estilos = {
-    neutro: "bg-neutral-100 text-neutral-600",
-    sucesso: "bg-emerald-50 text-emerald-700",
-    alerta: "bg-amber-50 text-amber-700",
-    erro: "bg-red-50 text-red-700",
+    neutro: "bg-coliseu-raised text-coliseu-muted",
+    sucesso: "bg-coliseu-ok-light text-coliseu-ok",
+    alerta: "bg-coliseu-warn-light text-coliseu-warn",
+    erro: "bg-coliseu-red-light text-coliseu-red-bright",
   };
 
   return (
@@ -224,144 +109,11 @@ function Etiqueta({
   );
 }
 
-function Indicador({
-  titulo,
-  valor,
-  detalhe,
-  icon,
-  destaque = false,
-}: {
-  titulo: string;
-  valor: ReactNode;
-  detalhe: string;
-  icon: ReactNode;
-  destaque?: boolean;
-}) {
-  return (
-    <div className="rounded-xl border border-coliseu-border bg-coliseu-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-coliseu-muted">{titulo}</p>
-
-        <span
-          className={cx(
-            "flex size-10 shrink-0 items-center justify-center rounded-lg",
-            destaque
-              ? "bg-coliseu-red-light text-coliseu-red"
-              : "bg-coliseu-background text-coliseu-muted"
-          )}
-        >
-          {icon}
-        </span>
-      </div>
-
-      <p
-        className={cx(
-          "mt-3 text-2xl font-bold tabular-nums",
-          destaque ? "text-coliseu-red" : "text-coliseu-text"
-        )}
-      >
-        {valor}
-      </p>
-
-      <p className="mt-1 text-xs text-coliseu-muted">{detalhe}</p>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Modal                                                                      */
-/* -------------------------------------------------------------------------- */
-
-function Modal(props: {
-  titulo: string;
-  fecharNoFundo?: boolean;
-  aoFechar: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-
-    if (!dialogo) return;
-
-    if (!dialogo.open) dialogo.showModal();
-
-    return () => {
-      if (dialogo.open) dialogo.close();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={props.titulo}
-      className="m-auto max-h-[90vh] w-[min(560px,calc(100%-2rem))] overflow-hidden rounded-2xl border border-coliseu-border bg-coliseu-surface p-0 text-coliseu-text shadow-2xl backdrop:bg-black/50"
-      onCancel={(e) => {
-        e.preventDefault();
-        props.aoFechar();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current && props.fecharNoFundo) {
-          props.aoFechar();
-        }
-      }}
-    >
-      <div className="flex max-h-[90vh] flex-col">{props.children}</div>
-    </dialog>
-  );
-}
-
-function CabecalhoModal({
-  titulo,
-  descricao,
-  icon,
-  aoFechar,
-  ocupado = false,
-}: {
-  titulo: string;
-  descricao?: string;
-  icon: ReactNode;
-  aoFechar: () => void;
-  ocupado?: boolean;
-}) {
-  return (
-    <header className="flex items-start justify-between gap-4 border-b border-coliseu-border px-5 py-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-coliseu-red-light text-coliseu-red">
-          {icon}
-        </span>
-
-        <div className="min-w-0">
-          <h3 className="text-lg font-bold text-coliseu-text">{titulo}</h3>
-          {descricao && (
-            <p className="mt-1 text-sm text-coliseu-muted">{descricao}</p>
-          )}
-        </div>
-      </div>
-
-      <button
-        type="button"
-        aria-label="Fechar"
-        disabled={ocupado}
-        onClick={aoFechar}
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-background hover:text-coliseu-text disabled:opacity-50"
-      >
-        <X size={19} />
-      </button>
-    </header>
-  );
-}
-
 /* -------------------------------------------------------------------------- */
 /* Seletor de aluno ou professor                                              */
 /* -------------------------------------------------------------------------- */
 
-function SeletorPessoa(props: {
-  tipo: "aluno" | "professor";
-  escolhido: PessoaBusca | null;
-  aoEscolher: (pessoa: PessoaBusca | null) => void;
-}) {
+function SeletorPessoa(props: SeletorPessoaProps) {
   const rotulo = props.tipo === "professor" ? "professor" : "aluno";
 
   const [busca, setBusca] = useState("");
@@ -405,14 +157,14 @@ function SeletorPessoa(props: {
 
   if (props.escolhido) {
     return (
-      <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-3">
+      <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-coliseu-ok/30 bg-coliseu-ok-light px-3 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-coliseu-surface text-coliseu-ok">
             <UserRound size={17} />
           </span>
 
           <div className="min-w-0">
-            <p className="text-xs font-medium uppercase text-emerald-700">
+            <p className="text-xs font-medium uppercase text-coliseu-ok">
               {rotulo} selecionado
             </p>
 
@@ -427,7 +179,7 @@ function SeletorPessoa(props: {
 
         <button
           type="button"
-          className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+          className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-coliseu-red-bright transition hover:bg-coliseu-red-light"
           onClick={() => props.aoEscolher(null)}
         >
           Trocar
@@ -438,16 +190,14 @@ function SeletorPessoa(props: {
 
   return (
     <div className="mt-2 space-y-2">
-      <input
-        type="search"
-        aria-label={`Buscar ${rotulo}`}
+      <SearchInput
+        label={`Buscar ${rotulo}`}
         placeholder={`Buscar ${rotulo} pelo nome`}
         value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-        className={CAMPO}
+        onChange={setBusca}
       />
 
-      <Erro texto={erro} />
+      <Alert message={erro} />
 
       <ul className="max-h-48 overflow-y-auto rounded-lg border border-coliseu-border">
         {resultado.map((pessoa) => (
@@ -455,7 +205,7 @@ function SeletorPessoa(props: {
             <button
               type="button"
               onClick={() => props.aoEscolher(pessoa)}
-              className="w-full border-b border-coliseu-border px-3 py-3 text-left text-sm transition last:border-b-0 hover:bg-coliseu-background"
+              className="w-full border-b border-coliseu-border px-3 py-3 text-left text-sm transition last:border-b-0 hover:bg-coliseu-raised"
             >
               <span className="block font-medium text-coliseu-text">
                 {pessoa.nome}
@@ -491,10 +241,7 @@ function SeletorPessoa(props: {
 /* Nova venda                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function NovaVenda(props: {
-  produtos: Produto[];
-  aoVender: () => void;
-}) {
+function NovaVenda(props: NovaVendaProps) {
   const [carrinho, setCarrinho] = useState<Map<string, number>>(new Map());
 
   const [comprador, setComprador] = useState<
@@ -647,7 +394,7 @@ function NovaVenda(props: {
                       ? "cursor-not-allowed border-coliseu-border bg-coliseu-background opacity-60"
                       : quantidade > 0
                         ? "border-coliseu-red/40 bg-coliseu-red-light/50 ring-1 ring-coliseu-red/10 hover:border-coliseu-red"
-                        : "border-coliseu-border bg-coliseu-surface hover:border-coliseu-red/40 hover:shadow-sm"
+                        : "border-coliseu-border bg-coliseu-surface hover:border-coliseu-red hover:shadow-sm"
                   )}
                 >
                   {quantidade > 0 && (
@@ -675,7 +422,7 @@ function NovaVenda(props: {
                       className={cx(
                         "mt-1 text-xs",
                         esgotado
-                          ? "font-medium text-red-600"
+                          ? "font-medium text-coliseu-red-bright"
                           : "text-coliseu-muted"
                       )}
                     >
@@ -707,7 +454,7 @@ function NovaVenda(props: {
               </p>
             </div>
 
-            <span className="flex size-10 items-center justify-center rounded-lg bg-coliseu-red-light text-coliseu-red">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-coliseu-red-light text-coliseu-red-bright">
               <ShoppingCart size={19} />
             </span>
           </div>
@@ -748,7 +495,7 @@ function NovaVenda(props: {
                       type="button"
                       aria-label={`Menos um ${produto.nome}`}
                       disabled={ocupado}
-                      className="flex size-7 items-center justify-center rounded-md border border-coliseu-border text-coliseu-muted transition hover:border-coliseu-red/40 hover:text-coliseu-red disabled:opacity-40"
+                      className="flex size-7 items-center justify-center rounded-md border border-coliseu-border text-coliseu-muted transition hover:border-coliseu-red hover:text-coliseu-red-bright disabled:opacity-40"
                       onClick={() => mudar(produto.id, -1)}
                     >
                       <Minus size={13} />
@@ -762,7 +509,7 @@ function NovaVenda(props: {
                       type="button"
                       aria-label={`Mais um ${produto.nome}`}
                       disabled={ocupado || quantidade >= produto.estoque}
-                      className="flex size-7 items-center justify-center rounded-md border border-coliseu-border text-coliseu-muted transition hover:border-coliseu-red/40 hover:text-coliseu-red disabled:cursor-not-allowed disabled:opacity-30"
+                      className="flex size-7 items-center justify-center rounded-md border border-coliseu-border text-coliseu-muted transition hover:border-coliseu-red hover:text-coliseu-red-bright disabled:cursor-not-allowed disabled:opacity-30"
                       onClick={() => mudar(produto.id, 1)}
                     >
                       <Plus size={13} />
@@ -791,7 +538,7 @@ function NovaVenda(props: {
             <select
               disabled={ocupado}
               value={comprador}
-              className={CAMPO}
+              className={CAMPO_ROTULADO}
               onChange={(e) => {
                 setComprador(e.target.value as typeof comprador);
                 setPessoa(null);
@@ -821,7 +568,7 @@ function NovaVenda(props: {
                 maxLength={120}
                 value={avulso}
                 placeholder="Nome do comprador"
-                className={CAMPO}
+                className={CAMPO_ROTULADO}
                 onChange={(e) => setAvulso(e.target.value)}
               />
             </label>
@@ -832,7 +579,7 @@ function NovaVenda(props: {
             <select
               disabled={ocupado}
               value={forma}
-              className={CAMPO}
+              className={CAMPO_ROTULADO}
               onChange={(e) => setForma(e.target.value)}
             >
               {Object.entries(PAGAMENTOS).map(([valor, nome]) => (
@@ -850,18 +597,19 @@ function NovaVenda(props: {
               maxLength={500}
               value={obs}
               placeholder="Informações adicionais (opcional)"
-              className={CAMPO}
+              className={CAMPO_ROTULADO}
               onChange={(e) => setObs(e.target.value)}
             />
           </label>
 
-          <Erro texto={erro} />
-          <Sucesso texto={aviso} />
+          <Alert message={erro} />
+          <Alert type="success" message={aviso} />
 
-          <button
+          <Button
             type="submit"
             disabled={ocupado || linhas.length === 0}
-            className={cx(BOTAO_PRIMARIO, "w-full py-3")}
+            variant="primary"
+            className="w-full py-3"
           >
             {ocupado ? (
               <LoaderCircle size={17} className="animate-spin" />
@@ -869,7 +617,7 @@ function NovaVenda(props: {
               <Check size={17} />
             )}
             {ocupado ? "Registrando venda..." : "Finalizar venda"}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
@@ -880,10 +628,7 @@ function NovaVenda(props: {
 /* Histórico de vendas                                                       */
 /* -------------------------------------------------------------------------- */
 
-function HistoricoVendas(props: {
-  versao: number;
-  aoMudar: () => void;
-}) {
+function HistoricoVendas(props: HistoricoVendasProps) {
   const [dados, setDados] = useState<Historico | null>(null);
   const [pagina, setPagina] = useState(1);
   const [atualizando, setAtualizando] = useState(false);
@@ -949,46 +694,34 @@ function HistoricoVendas(props: {
   }
 
   if (!dados) {
-    return erro ? (
-      <div className="space-y-3">
-        <Erro texto={erro} aoFechar={() => setErro("")} />
-        <button
-          type="button"
-          className={BOTAO_SECUNDARIO}
-          onClick={() => setRecarga((valor) => valor + 1)}
-        >
-          <RefreshCw size={15} />
-          Tentar novamente
-        </button>
-      </div>
-    ) : (
-      <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-coliseu-muted">
-        <LoaderCircle size={19} className="animate-spin text-coliseu-red" />
-        Carregando vendas...
-      </div>
+    return (
+      <LoadState
+        message="Carregando vendas..."
+        error={erro}
+        onRetry={() => {
+          setErro("");
+          setRecarga((valor) => valor + 1);
+        }}
+      />
     );
   }
 
-  const paginas = Math.max(
-    1,
-    Math.ceil(dados.total / dados.por_pagina)
-  );
+  const paginas = totalDePaginas(dados.total, dados.por_pagina);
 
   return (
     <>
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Indicador
-          titulo="Vendido no mês"
-          valor={reais(dados.resumo.vendido_mes)}
-          detalhe="Valor total das vendas no mês"
+        <StatCard
+          label="Vendido no mês"
+          value={reais(dados.resumo.vendido_mes)}
+          description="Valor total das vendas no mês"
           icon={<CircleDollarSign size={19} />}
-          destaque
         />
 
-        <Indicador
-          titulo="Vendas no mês"
-          valor={dados.resumo.vendas_mes}
-          detalhe="Quantidade de vendas registradas"
+        <StatCard
+          label="Vendas no mês"
+          value={dados.resumo.vendas_mes}
+          description="Quantidade de vendas registradas"
           icon={<ShoppingBag size={19} />}
         />
       </div>
@@ -1001,7 +734,7 @@ function HistoricoVendas(props: {
             <span className="inline-flex items-center gap-2 text-xs text-coliseu-muted">
               <LoaderCircle
                 size={14}
-                className="animate-spin text-coliseu-red"
+                className="animate-spin text-coliseu-red-bright"
               />
               Atualizando
             </span>
@@ -1010,7 +743,7 @@ function HistoricoVendas(props: {
       >
         {!janela && erro && (
           <div className="mb-4">
-            <Erro texto={erro} aoFechar={() => setErro("")} />
+            <Alert message={erro} onClose={() => setErro("")} />
           </div>
         )}
 
@@ -1047,7 +780,7 @@ function HistoricoVendas(props: {
                       setJanela({ venda, motivo: null });
                     }}
                     className={cx(
-                      "flex w-full min-w-0 flex-wrap items-center gap-3 px-4 py-4 text-left transition hover:bg-coliseu-background/70 sm:flex-nowrap sm:px-5",
+                      "flex w-full min-w-0 flex-wrap items-center gap-3 px-4 py-4 text-left transition hover:bg-coliseu-raised/70 sm:flex-nowrap sm:px-5",
                       venda.estornada && "bg-coliseu-background/50"
                     )}
                   >
@@ -1055,8 +788,8 @@ function HistoricoVendas(props: {
                       className={cx(
                         "flex size-10 shrink-0 items-center justify-center rounded-lg",
                         venda.estornada
-                          ? "bg-neutral-100 text-neutral-400"
-                          : "bg-coliseu-red-light text-coliseu-red"
+                          ? "bg-coliseu-raised text-coliseu-muted"
+                          : "bg-coliseu-red-light text-coliseu-red-bright"
                       )}
                     >
                       {venda.professor ? (
@@ -1105,7 +838,7 @@ function HistoricoVendas(props: {
 
                     <ChevronRight
                       size={18}
-                      className="hidden shrink-0 text-neutral-300 sm:block"
+                      className="hidden shrink-0 text-coliseu-muted sm:block"
                     />
                   </button>
                 </li>
@@ -1114,61 +847,37 @@ function HistoricoVendas(props: {
           )}
         </div>
 
-        <footer className="-mx-4 mt-2 flex flex-col gap-3 border-t border-coliseu-border bg-coliseu-background/60 px-4 py-4 sm:-mx-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-xs text-coliseu-muted">
-            {dados.total === 0
+        <Pagination
+          page={pagina}
+          totalPages={paginas}
+          onPageChange={setPagina}
+          disabled={atualizando}
+          summary={
+            dados.total === 0
               ? "Nenhuma venda registrada."
-              : `${dados.total} ${dados.total === 1 ? "venda" : "vendas"} no histórico`}
-          </p>
-
-          {paginas > 1 && (
-            <div className="flex items-center justify-between gap-2 sm:justify-end">
-              <button
-                type="button"
-                aria-label="Página anterior"
-                className={BOTAO_SECUNDARIO}
-                disabled={atualizando || pagina <= 1}
-                onClick={() => setPagina((p) => p - 1)}
-              >
-                <ChevronLeft size={16} />
-                <span className="hidden sm:inline">Anterior</span>
-              </button>
-
-              <span className="px-2 text-xs font-semibold tabular-nums text-coliseu-text">
-                {pagina} de {paginas}
-              </span>
-
-              <button
-                type="button"
-                aria-label="Próxima página"
-                className={BOTAO_SECUNDARIO}
-                disabled={atualizando || pagina >= paginas}
-                onClick={() => setPagina((p) => p + 1)}
-              >
-                <span className="hidden sm:inline">Próxima</span>
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </footer>
+              : `${plural(dados.total, "venda", "vendas")} no histórico`
+          }
+          className="-mx-4 mt-2 sm:-mx-5"
+        />
       </SectionCard>
 
       {/* Detalhes da venda */}
       {janela && (
         <Modal
-          titulo="Detalhes da venda"
-          fecharNoFundo={janela.motivo === null}
-          aoFechar={() => {
+          size="sm"
+          title="Detalhes da venda"
+          closeOnBackdrop={janela.motivo === null}
+          onClose={() => {
             if (!ocupado) setJanela(null);
           }}
         >
-          <CabecalhoModal
-            titulo={janela.venda.comprador ?? "Sem identificação"}
-            descricao={`Venda de ${br(janela.venda.data)}${janela.venda.professor ? " · Professor" : ""
+          <ModalHeader
+            title={janela.venda.comprador ?? "Sem identificação"}
+            description={`Venda de ${br(janela.venda.data)}${janela.venda.professor ? " · Professor" : ""
               }`}
             icon={<ShoppingBag size={19} />}
-            ocupado={ocupado}
-            aoFechar={() => {
+            disabled={ocupado}
+            onClose={() => {
               if (!ocupado) setJanela(null);
             }}
           />
@@ -1234,12 +943,12 @@ function HistoricoVendas(props: {
             )}
 
             {janela.venda.estornada && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-                <p className="text-xs font-bold uppercase text-red-700">
+              <div className="rounded-lg border border-coliseu-red/40 bg-coliseu-red-light p-3">
+                <p className="text-xs font-bold uppercase text-coliseu-red-bright">
                   Motivo do estorno
                 </p>
 
-                <p className="mt-1 break-words text-sm text-red-700">
+                <p className="mt-1 break-words text-sm text-coliseu-red-bright">
                   {janela.venda.estorno_motivo}
                 </p>
               </div>
@@ -1260,7 +969,7 @@ function HistoricoVendas(props: {
                   maxLength={200}
                   value={janela.motivo}
                   placeholder="Informe o motivo"
-                  className={CAMPO}
+                  className={CAMPO_ROTULADO}
                   onChange={(e) =>
                     setJanela({
                       ...janela,
@@ -1270,25 +979,25 @@ function HistoricoVendas(props: {
                 />
               </label>
 
-              <Erro texto={erro} />
+              <Alert message={erro} />
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <button
+                <Button
                   type="button"
                   disabled={ocupado}
-                  className={BOTAO_SECUNDARIO}
+                  variant="secondary"
                   onClick={() => {
                     setErro("");
                     setJanela({ ...janela, motivo: null });
                   }}
                 >
                   Voltar
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
                   disabled={ocupado || !janela.motivo.trim()}
-                  className={BOTAO_PRIMARIO}
+                  variant="primary"
                 >
                   {ocupado ? (
                     <LoaderCircle size={16} className="animate-spin" />
@@ -1296,7 +1005,7 @@ function HistoricoVendas(props: {
                     <RefreshCw size={16} />
                   )}
                   {ocupado ? "Estornando..." : "Confirmar estorno"}
-                </button>
+                </Button>
               </div>
             </form>
           ) : (
@@ -1304,7 +1013,7 @@ function HistoricoVendas(props: {
               <div className="border-t border-coliseu-border px-5 py-4">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-coliseu-red-bright transition hover:bg-coliseu-red-light"
                   onClick={() => {
                     setErro("");
                     setJanela({ ...janela, motivo: "" });
@@ -1326,10 +1035,7 @@ function HistoricoVendas(props: {
 /* Gerenciamento de produtos                                                 */
 /* -------------------------------------------------------------------------- */
 
-function ListaProdutos(props: {
-  produtos: Produto[];
-  aoMudar: () => void;
-}) {
+function ListaProdutos(props: ListaProdutosProps) {
   const [form, setForm] = useState<FormProduto | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
@@ -1404,26 +1110,25 @@ function ListaProdutos(props: {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Indicador
-          titulo="Produtos"
-          valor={props.produtos.length}
-          detalhe="Itens cadastrados"
+        <StatCard
+          label="Produtos"
+          value={props.produtos.length}
+          description="Itens cadastrados"
           icon={<Package size={19} />}
         />
 
-        <Indicador
-          titulo="Ativos"
-          valor={ativos}
-          detalhe="Disponíveis para venda"
+        <StatCard
+          label="Ativos"
+          value={ativos}
+          description="Disponíveis para venda"
           icon={<Check size={19} />}
-          destaque
         />
 
         <div className="col-span-2 sm:col-span-1">
-          <Indicador
-            titulo="Sem estoque"
-            valor={esgotados}
-            detalhe="Produtos ativos esgotados"
+          <StatCard
+            label="Sem estoque"
+            value={esgotados}
+            description="Produtos ativos esgotados"
             icon={<Archive size={19} />}
           />
         </div>
@@ -1433,9 +1138,9 @@ function ListaProdutos(props: {
         title="Catálogo de produtos"
         description="Gerencie os produtos disponíveis para venda."
         action={
-          <button
+          <Button
             type="button"
-            className={BOTAO_PRIMARIO}
+            variant="primary"
             onClick={() =>
               abrir({
                 nome: "",
@@ -1447,7 +1152,7 @@ function ListaProdutos(props: {
           >
             <Plus size={17} />
             Novo produto
-          </button>
+          </Button>
         }
       >
         <div className="-mx-4 overflow-hidden sm:-mx-5">
@@ -1470,13 +1175,13 @@ function ListaProdutos(props: {
               {props.produtos.map((produto) => (
                 <li
                   key={produto.id}
-                  className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-4 transition hover:bg-coliseu-background/60 sm:flex-nowrap sm:px-5"
+                  className="flex min-w-0 flex-wrap items-center gap-3 px-4 py-4 transition hover:bg-coliseu-raised/60 sm:flex-nowrap sm:px-5"
                 >
                   <div
                     className={cx(
                       "flex size-10 shrink-0 items-center justify-center rounded-lg",
                       produto.ativo
-                        ? "bg-coliseu-red-light text-coliseu-red"
+                        ? "bg-coliseu-red-light text-coliseu-red-bright"
                         : "bg-coliseu-background text-coliseu-muted"
                     )}
                   >
@@ -1516,7 +1221,7 @@ function ListaProdutos(props: {
                       <span
                         className={
                           produto.estoque <= 0
-                            ? "font-semibold text-red-600"
+                            ? "font-semibold text-coliseu-red-bright"
                             : ""
                         }
                       >
@@ -1527,9 +1232,9 @@ function ListaProdutos(props: {
                     </div>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
-                    className={BOTAO_SECUNDARIO}
+                    variant="secondary"
                     onClick={() =>
                       abrir({
                         id: produto.id,
@@ -1542,7 +1247,7 @@ function ListaProdutos(props: {
                   >
                     <Pencil size={15} />
                     Editar
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -1553,17 +1258,18 @@ function ListaProdutos(props: {
       {/* Formulário de produto */}
       {form && (
         <Modal
-          titulo={form.id ? "Editar produto" : "Novo produto"}
-          aoFechar={() => {
+          size="sm"
+          title={form.id ? "Editar produto" : "Novo produto"}
+          onClose={() => {
             if (!ocupado) setForm(null);
           }}
         >
-          <CabecalhoModal
-            titulo={form.id ? "Editar produto" : "Novo produto"}
-            descricao="Preencha os dados do produto."
+          <ModalHeader
+            title={form.id ? "Editar produto" : "Novo produto"}
+            description="Preencha os dados do produto."
             icon={<Package size={19} />}
-            ocupado={ocupado}
-            aoFechar={() => {
+            disabled={ocupado}
+            onClose={() => {
               if (!ocupado) setForm(null);
             }}
           />
@@ -1580,7 +1286,7 @@ function ListaProdutos(props: {
                 disabled={ocupado}
                 maxLength={120}
                 value={form.nome}
-                className={CAMPO}
+                className={CAMPO_ROTULADO}
                 placeholder="Ex.: Camisa M Muay Thai"
                 onChange={(e) =>
                   setForm({ ...form, nome: e.target.value })
@@ -1598,7 +1304,7 @@ function ListaProdutos(props: {
                   min="0.01"
                   step="0.01"
                   value={form.preco}
-                  className={CAMPO}
+                  className={CAMPO_ROTULADO}
                   placeholder="0,00"
                   onChange={(e) =>
                     setForm({ ...form, preco: e.target.value })
@@ -1617,7 +1323,7 @@ function ListaProdutos(props: {
                   step="1"
                   inputMode="numeric"
                   value={form.estoque}
-                  className={CAMPO}
+                  className={CAMPO_ROTULADO}
                   onChange={(e) =>
                     setForm({ ...form, estoque: e.target.value })
                   }
@@ -1625,12 +1331,12 @@ function ListaProdutos(props: {
               </label>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border p-3 transition hover:bg-coliseu-background">
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border p-3 transition hover:bg-coliseu-raised">
               <input
                 type="checkbox"
                 disabled={ocupado}
                 checked={form.ativo}
-                className="size-4 accent-red-600"
+                className="size-4 accent-coliseu-red"
                 onChange={(e) =>
                   setForm({ ...form, ativo: e.target.checked })
                 }
@@ -1647,20 +1353,20 @@ function ListaProdutos(props: {
             </label>
 
             {form.id && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+              <div className="rounded-lg border border-coliseu-warn/30 bg-coliseu-warn-light p-3 text-xs leading-relaxed text-coliseu-warn">
                 Mudar o preço não altera vendas já feitas. A venda desconta
                 do estoque e o estorno devolve.
               </div>
             )}
 
-            <Erro texto={erro} />
+            <Alert message={erro} />
 
             <div className="flex flex-col-reverse gap-2 border-t border-coliseu-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               {form.id ? (
                 <button
                   type="button"
                   disabled={ocupado}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-coliseu-red-bright transition hover:bg-coliseu-red-light disabled:opacity-50"
                   onClick={excluir}
                 >
                   <Trash2 size={16} />
@@ -1671,19 +1377,19 @@ function ListaProdutos(props: {
               )}
 
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                <button
+                <Button
                   type="button"
                   disabled={ocupado}
-                  className={BOTAO_SECUNDARIO}
+                  variant="secondary"
                   onClick={() => setForm(null)}
                 >
                   Cancelar
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
                   disabled={ocupado}
-                  className={BOTAO_PRIMARIO}
+                  variant="primary"
                 >
                   {ocupado ? (
                     <LoaderCircle size={16} className="animate-spin" />
@@ -1691,7 +1397,7 @@ function ListaProdutos(props: {
                     <Save size={16} />
                   )}
                   {ocupado ? "Salvando..." : "Salvar produto"}
-                </button>
+                </Button>
               </div>
             </div>
           </form>
@@ -1745,7 +1451,6 @@ export default function VendasTab() {
       <PageHeader
         title="Vendas"
         description="Gerencie vendas, acompanhe movimentações e controle seus produtos."
-        icon={<ShoppingBag size={21} />}
       />
 
       {/* Navegação das áreas */}
@@ -1766,7 +1471,7 @@ export default function VendasTab() {
                 "flex min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition sm:p-4",
                 selecionada
                   ? "border-coliseu-red/30 bg-coliseu-red-light/60 shadow-sm"
-                  : "border-coliseu-border bg-coliseu-surface hover:border-neutral-300 hover:bg-coliseu-background/60"
+                  : "border-coliseu-border bg-coliseu-surface hover:border-coliseu-steel hover:bg-coliseu-raised/60"
               )}
             >
               <span
@@ -1785,7 +1490,7 @@ export default function VendasTab() {
                   className={cx(
                     "block text-sm font-semibold",
                     selecionada
-                      ? "text-coliseu-red"
+                      ? "text-coliseu-red-bright"
                       : "text-coliseu-text"
                   )}
                 >
@@ -1804,31 +1509,14 @@ export default function VendasTab() {
       {/* Conteúdo da aba */}
       <div className="min-w-0">
         {!produtos ? (
-          erro ? (
-            <div className="space-y-4 rounded-xl border border-coliseu-border bg-coliseu-surface p-5">
-              <Erro texto={erro} />
-
-              <button
-                type="button"
-                className={BOTAO_SECUNDARIO}
-                onClick={() => {
-                  setErro("");
-                  recarregarProdutos();
-                }}
-              >
-                <RefreshCw size={15} />
-                Tentar novamente
-              </button>
-            </div>
-          ) : (
-            <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-coliseu-muted">
-              <LoaderCircle
-                size={20}
-                className="animate-spin text-coliseu-red"
-              />
-              Carregando informações...
-            </div>
-          )
+          <LoadState
+            message="Carregando informações..."
+            error={erro}
+            onRetry={() => {
+              setErro("");
+              recarregarProdutos();
+            }}
+          />
         ) : (
           <>
             <div className="mb-5">

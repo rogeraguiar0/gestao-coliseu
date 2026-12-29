@@ -1,5 +1,4 @@
-
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays,
   Check,
@@ -12,40 +11,18 @@ import {
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-
-import PageHeader from "../components/ui/pageHeader";
-import StatCard from "../components/ui/statCard";
-import SectionCard from "../components/ui/sectionCard";
+import { CAMPO } from "../styles/classes";
+import { PARCEIROS, PERIODOS } from "../utils/constants";
+import { reais } from "../utils/format";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
 import FormField from "../components/ui/formField";
-
-type Plano = {
-  id: string;
-  nome: string;
-  inclui_funcional: boolean;
-  qtd_artes: number | null;
-  duracao_meses: number;
-  valor_credito: number;
-  valor_a_vista: number;
-  mensal_credito: number;
-  ativo: boolean;
-  vezes_semana: number | null;
-  parceiro: string | null;
-  nivel: string | null;
-};
-
-type Formulario = {
-  id: string | null;
-  nome: string;
-  funcional: boolean;
-  artes: string;
-  duracao: string;
-  credito: string;
-  vista: string;
-  vezes: string;
-  parceiro: string;
-  nivel: string;
-  ativo: boolean;
-};
+import FormSection from "../components/ui/formSection";
+import LoadState from "../components/ui/loadState";
+import PageHeader from "../components/ui/pageHeader";
+import SectionCard from "../components/ui/sectionCard";
+import StatCard from "../components/ui/statCard";
+import type { Formulario, Plano } from "../types/planos";
 
 const NOVO: Formulario = {
   id: null,
@@ -60,33 +37,6 @@ const NOVO: Formulario = {
   nivel: "",
   ativo: true,
 };
-
-const PERIODOS: Record<number, string> = {
-  1: "Mensal",
-  3: "Trimestral",
-  6: "Semestral",
-  12: "Anual",
-};
-
-const PARCEIROS: Record<string, string> = {
-  wellhub: "Wellhub",
-  totalpass: "TotalPass",
-};
-
-const CAMPO =
-  "mt-1.5 w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-coliseu-muted focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10 disabled:bg-neutral-100";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 py-2.5 text-sm font-medium text-coliseu-muted transition hover:bg-neutral-50 hover:text-coliseu-text disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark disabled:cursor-not-allowed disabled:opacity-50";
-
-const reais = (v: number) =>
-  v.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
 
 const artesTexto = (n: number) =>
   `${n} ${n === 1 ? "arte marcial" : "artes marciais"}`;
@@ -112,7 +62,7 @@ const ordem = (p: Plano) =>
   (p.qtd_artes ?? 99) * 2 +
   (p.inclui_funcional ? 1 : 0);
 
-function mensagem(m: string) {
+function traduzirErro(m: string) {
   if (m.includes("planos_ativo_unico")) {
     return "Já existe um plano ativo com essa composição, período e frequência.";
   }
@@ -126,93 +76,6 @@ function mensagem(m: string) {
   }
 
   return m;
-}
-
-function Campo({
-  label,
-  children,
-  required = false,
-  hint,
-}: {
-  label: string;
-  children: ReactNode;
-  required?: boolean;
-  hint?: string;
-}) {
-  return (
-    <FormField label={label} required={required} hint={hint}>
-      {children}
-    </FormField>
-  );
-}
-
-function SecaoFormulario({
-  titulo,
-  descricao,
-  children,
-}: {
-  titulo: string;
-  descricao?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-4">
-      <div>
-        <h4 className="text-sm font-semibold text-coliseu-text">
-          {titulo}
-        </h4>
-
-        {descricao && (
-          <p className="mt-1 text-xs text-coliseu-muted">
-            {descricao}
-          </p>
-        )}
-      </div>
-
-      {children}
-    </div>
-  );
-}
-
-function Feedback({
-  tipo,
-  mensagem,
-  onClose,
-}: {
-  tipo: "erro" | "sucesso";
-  mensagem: string;
-  onClose?: () => void;
-}) {
-  const sucesso = tipo === "sucesso";
-
-  return (
-    <div
-      role={sucesso ? "status" : "alert"}
-      className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${sucesso
-        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-        : "border-red-200 bg-red-50 text-red-700"
-        }`}
-    >
-      {sucesso ? (
-        <Check size={18} className="mt-0.5 shrink-0" />
-      ) : (
-        <X size={18} className="mt-0.5 shrink-0" />
-      )}
-
-      <p className="min-w-0 flex-1">{mensagem}</p>
-
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar mensagem"
-          className="shrink-0 rounded-md p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100"
-        >
-          <X size={16} />
-        </button>
-      )}
-    </div>
-  );
 }
 
 export default function PlanosTab() {
@@ -308,7 +171,7 @@ export default function PlanosTab() {
     });
 
     if (error) {
-      setErro(mensagem(error.message));
+      setErro(traduzirErro(error.message));
     } else {
       setForm(null);
       setAviso("Plano salvo.");
@@ -392,31 +255,23 @@ export default function PlanosTab() {
     }));
   };
 
-  if (carregando) {
-    return (
-      <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-coliseu-muted">
-        <span className="size-5 animate-spin rounded-full border-2 border-neutral-200 border-t-coliseu-red" />
-        Carregando planos...
-      </div>
-    );
-  }
+  if (carregando) return <LoadState message="Carregando planos..." />;
 
   return (
     <section className="w-full min-w-0 space-y-6">
       <PageHeader
-        icon={<CalendarDays size={21} />}
         title="Planos"
         description="Gerencie preços, modalidades e condições comerciais."
         action={
-          <button
+          <Button
             type="button"
             disabled={ocupado}
             onClick={() => abrir(NOVO)}
-            className={BOTAO_PRIMARIO}
+            variant="primary"
           >
             <Plus size={17} />
             Novo plano
-          </button>
+          </Button>
         }
       />
 
@@ -445,21 +300,9 @@ export default function PlanosTab() {
       </div>
 
       {/* Feedback */}
-      {erro && (
-        <Feedback
-          tipo="erro"
-          mensagem={erro}
-          onClose={() => setErro("")}
-        />
-      )}
+      <Alert message={erro} onClose={() => setErro("")} />
 
-      {aviso && (
-        <Feedback
-          tipo="sucesso"
-          mensagem={aviso}
-          onClose={() => setAviso("")}
-        />
-      )}
+      <Alert type="success" message={aviso} onClose={() => setAviso("")} />
 
       {/* Formulário */}
       {form && (
@@ -472,12 +315,12 @@ export default function PlanosTab() {
             onSubmit={salvar}
             className="space-y-6"
           >
-            <SecaoFormulario
-              titulo="Identificação"
-              descricao="Nome e situação do plano."
+            <FormSection
+              title="Identificação"
+              description="Nome e situação do plano."
             >
               <div className="grid gap-4 sm:grid-cols-2">
-                <Campo label="Nome do plano" required>
+                <FormField label="Nome do plano" required>
                   <input
                     autoFocus
                     required
@@ -489,10 +332,10 @@ export default function PlanosTab() {
                       setForm({ ...form, nome: e.target.value })
                     }
                   />
-                </Campo>
+                </FormField>
 
                 <div className="flex items-end">
-                  <label className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border px-3 py-2.5 text-sm text-coliseu-text transition hover:bg-neutral-50">
+                  <label className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border px-3 py-2.5 text-sm text-coliseu-text transition hover:bg-coliseu-raised">
                     <input
                       type="checkbox"
                       checked={form.ativo}
@@ -516,16 +359,16 @@ export default function PlanosTab() {
                   </label>
                 </div>
               </div>
-            </SecaoFormulario>
+            </FormSection>
 
             <div className="border-t border-coliseu-border" />
 
-            <SecaoFormulario
-              titulo="Modalidades incluídas"
-              descricao="Defina quais atividades fazem parte do plano."
+            <FormSection
+              title="Modalidades incluídas"
+              description="Defina quais atividades fazem parte do plano."
             >
               <div className="grid gap-4 sm:grid-cols-2">
-                <Campo label="Quantidade de artes marciais">
+                <FormField label="Quantidade de artes marciais">
                   <select
                     value={form.artes}
                     className={CAMPO}
@@ -549,10 +392,10 @@ export default function PlanosTab() {
 
                     <option value="todas">Todas</option>
                   </select>
-                </Campo>
+                </FormField>
 
                 <div className="flex items-end">
-                  <label className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border px-3 py-2.5 text-sm text-coliseu-text transition hover:bg-neutral-50">
+                  <label className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-coliseu-border px-3 py-2.5 text-sm text-coliseu-text transition hover:bg-coliseu-raised">
                     <input
                       type="checkbox"
                       checked={form.funcional}
@@ -576,15 +419,15 @@ export default function PlanosTab() {
                   </label>
                 </div>
               </div>
-            </SecaoFormulario>
+            </FormSection>
 
             <div className="border-t border-coliseu-border" />
 
-            <SecaoFormulario
-              titulo="Tipo de contratação"
-              descricao="Escolha entre plano convencional e parceria."
+            <FormSection
+              title="Tipo de contratação"
+              description="Escolha entre plano convencional e parceria."
             >
-              <Campo label="Plano de parceiro">
+              <FormField label="Plano de parceiro">
                 <select
                   value={form.parceiro}
                   className={CAMPO}
@@ -598,11 +441,11 @@ export default function PlanosTab() {
                   <option value="wellhub">Wellhub</option>
                   <option value="totalpass">TotalPass</option>
                 </select>
-              </Campo>
+              </FormField>
 
               {form.parceiro ? (
-                <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-                  <Campo label="Nível na plataforma">
+                <div className="rounded-xl border border-coliseu-info/30 bg-coliseu-info-light p-4">
+                  <FormField label="Nível na plataforma">
                     <input
                       value={form.nivel}
                       className={CAMPO}
@@ -611,9 +454,9 @@ export default function PlanosTab() {
                         setForm({ ...form, nivel: e.target.value })
                       }
                     />
-                  </Campo>
+                  </FormField>
 
-                  <p className="mt-3 text-xs leading-relaxed text-blue-800">
+                  <p className="mt-3 text-xs leading-relaxed text-coliseu-info">
                     Plano de parceiro não tem valor: o aluno não paga a
                     mensalidade diretamente na academia e nunca aparece
                     como pendente.
@@ -622,7 +465,7 @@ export default function PlanosTab() {
               ) : (
                 <div className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Campo label="Período de contratação">
+                    <FormField label="Período de contratação">
                       <select
                         value={form.duracao}
                         className={CAMPO}
@@ -645,10 +488,10 @@ export default function PlanosTab() {
                           )
                         )}
                       </select>
-                    </Campo>
+                    </FormField>
 
                     {form.duracao === "1" && (
-                      <Campo label="Frequência semanal">
+                      <FormField label="Frequência semanal">
                         <select
                           value={form.vezes}
                           className={CAMPO}
@@ -664,12 +507,12 @@ export default function PlanosTab() {
                           <option value="3">3 vezes por semana</option>
                           <option value="2">2 vezes por semana</option>
                         </select>
-                      </Campo>
+                      </FormField>
                     )}
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <Campo label="Total no crédito (R$)" required>
+                    <FormField label="Total no crédito (R$)" required>
                       <input
                         type="number"
                         required
@@ -685,9 +528,9 @@ export default function PlanosTab() {
                           })
                         }
                       />
-                    </Campo>
+                    </FormField>
 
-                    <Campo label="Total à vista (R$)" required>
+                    <FormField label="Total à vista (R$)" required>
                       <input
                         type="number"
                         required
@@ -703,11 +546,11 @@ export default function PlanosTab() {
                           })
                         }
                       />
-                    </Campo>
+                    </FormField>
                   </div>
 
                   {form.credito && form.duracao && (
-                    <div className="rounded-xl border border-coliseu-border bg-neutral-50 p-4">
+                    <div className="rounded-xl border border-coliseu-border bg-coliseu-background p-4">
                       <div className="flex items-center gap-2 text-coliseu-muted">
                         <CreditCard size={16} />
                         <p className="text-xs font-medium">
@@ -729,21 +572,21 @@ export default function PlanosTab() {
                   )}
                 </div>
               )}
-            </SecaoFormulario>
+            </FormSection>
 
             {form.id && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <div className="rounded-xl border border-coliseu-warn/30 bg-coliseu-warn-light p-4">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 text-amber-700">
+                  <span className="mt-0.5 text-coliseu-warn">
                     <Tag size={18} />
                   </span>
 
                   <div>
-                    <p className="text-sm font-semibold text-amber-900">
+                    <p className="text-sm font-semibold text-coliseu-warn">
                       Atenção ao editar um plano existente
                     </p>
 
-                    <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                    <p className="mt-1 text-xs leading-relaxed text-coliseu-warn">
                       Mudar os valores afeta os alunos que já estão
                       neste plano. Para manter o preço deles, desative
                       este plano e crie um novo.
@@ -754,22 +597,22 @@ export default function PlanosTab() {
             )}
 
             <div className="flex flex-col-reverse gap-2 border-t border-coliseu-border pt-5 sm:flex-row sm:justify-end">
-              <button
+              <Button
                 type="button"
                 disabled={ocupado}
-                className={BOTAO_SECUNDARIO}
+                variant="secondary"
                 onClick={() => {
                   setForm(null);
                   setErro("");
                 }}
               >
                 Cancelar
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="submit"
                 disabled={ocupado}
-                className={BOTAO_PRIMARIO}
+                variant="primary"
               >
                 {ocupado ? (
                   <>
@@ -782,7 +625,7 @@ export default function PlanosTab() {
                     Salvar plano
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </form>
         </SectionCard>
@@ -794,30 +637,22 @@ export default function PlanosTab() {
         description="Organizados por composição e período de contratação."
         action={
           inativos > 0 ? (
-            <button
+            <Button
               type="button"
               onClick={() => setVerInativos(!verInativos)}
-              className={
-                verInativos
-                  ? "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-dark px-3 py-2 text-xs font-medium text-white transition hover:bg-neutral-700"
-                  : BOTAO_SECUNDARIO
-              }
+              variant="secondary"
+              size="sm"
             >
-              <span
-                className={`size-2 rounded-full ${verInativos ? "bg-white" : "bg-neutral-400"
-                  }`}
-              />
-
               {verInativos
                 ? "Ocultar desativados"
                 : `Mostrar desativados (${inativos})`}
-            </button>
+            </Button>
           ) : undefined
         }
       >
         {visiveis.length === 0 ? (
           <div className="rounded-xl border border-dashed border-coliseu-border px-4 py-14 text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-neutral-100 text-coliseu-muted">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-coliseu-raised text-coliseu-muted">
               <CalendarDays size={23} />
             </div>
 
@@ -829,27 +664,26 @@ export default function PlanosTab() {
               Cadastre um plano para começar a organizar as opções comerciais.
             </p>
 
-            <button
+            <Button
               type="button"
               onClick={() => abrir(NOVO)}
-              className={`${BOTAO_PRIMARIO} mt-4`}
+              variant="primary"
+              className="mt-4"
             >
               <Plus size={16} />
               Cadastrar primeiro plano
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="space-y-8">
             {grupos.map((grupo) => (
               <section key={grupo}>
                 <div className="mb-4 flex items-center gap-3 border-b border-coliseu-border pb-3">
-                  <span className="h-5 w-1 rounded-full bg-coliseu-red" />
-
                   <h4 className="text-sm font-bold text-coliseu-text">
                     {grupo}
                   </h4>
 
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-coliseu-muted">
+                  <span className="rounded-full bg-coliseu-raised px-2 py-0.5 text-[10px] font-semibold text-coliseu-muted">
                     {dentroDoGrupo(grupo).length}
                   </span>
                 </div>
@@ -876,13 +710,6 @@ export default function PlanosTab() {
                               : "border-coliseu-border opacity-70"
                               }`}
                           >
-                            <div
-                              className={`h-1 ${p.ativo
-                                ? "bg-coliseu-red"
-                                : "bg-neutral-300"
-                                }`}
-                            />
-
                             <div className="flex flex-1 flex-col p-4">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
@@ -901,8 +728,8 @@ export default function PlanosTab() {
 
                                 <span
                                   className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${p.ativo
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-neutral-100 text-coliseu-muted"
+                                    ? "bg-coliseu-ok-light text-coliseu-ok"
+                                    : "bg-coliseu-raised text-coliseu-muted"
                                     }`}
                                 >
                                   {p.ativo ? "Ativo" : "Inativo"}
@@ -910,15 +737,15 @@ export default function PlanosTab() {
                               </div>
 
                               {p.parceiro ? (
-                                <div className="my-5 rounded-lg border border-blue-100 bg-blue-50 p-3">
-                                  <div className="flex items-center gap-2 text-blue-900">
+                                <div className="my-5 rounded-lg border border-coliseu-info/30 bg-coliseu-info-light p-3">
+                                  <div className="flex items-center gap-2 text-coliseu-info">
                                     <Users size={16} />
                                     <p className="text-sm font-semibold">
                                       {PARCEIROS[p.parceiro]}
                                     </p>
                                   </div>
 
-                                  <p className="mt-1 text-xs leading-relaxed text-blue-700">
+                                  <p className="mt-1 text-xs leading-relaxed text-coliseu-info">
                                     Sem mensalidade direta para o aluno na academia.
                                   </p>
                                 </div>
@@ -938,7 +765,7 @@ export default function PlanosTab() {
                                     </p>
                                   </div>
 
-                                  <dl className="mt-4 space-y-2 rounded-lg bg-neutral-50 p-3 text-sm">
+                                  <dl className="mt-4 space-y-2 rounded-lg bg-coliseu-background p-3 text-sm">
                                     <div className="flex items-center justify-between gap-2">
                                       <dt className="text-xs text-coliseu-muted">
                                         Total no crédito
@@ -955,7 +782,7 @@ export default function PlanosTab() {
                                           Total à vista
                                         </dt>
 
-                                        <dd className="font-semibold tabular-nums text-emerald-700">
+                                        <dd className="font-semibold tabular-nums text-coliseu-ok">
                                           {reais(p.valor_a_vista)}
                                         </dd>
                                       </div>
@@ -968,7 +795,7 @@ export default function PlanosTab() {
                                 <button
                                   type="button"
                                   disabled={ocupado}
-                                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-coliseu-muted transition hover:bg-neutral-100 hover:text-coliseu-text disabled:opacity-40"
+                                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-coliseu-muted transition hover:bg-coliseu-raised hover:text-coliseu-text disabled:opacity-40"
                                   onClick={() => editar(p)}
                                 >
                                   <Tag size={14} />
@@ -978,7 +805,7 @@ export default function PlanosTab() {
                                 <button
                                   type="button"
                                   disabled={ocupado}
-                                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-40"
+                                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-coliseu-red-bright transition hover:bg-coliseu-red-light disabled:opacity-40"
                                   onClick={() => excluir(p)}
                                 >
                                   <Trash2 size={14} />

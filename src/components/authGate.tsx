@@ -1,12 +1,15 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 import { LogOut } from "lucide-react";
 
-const CAMPO =
-  "mt-1 w-full border border-neutral-300 bg-white px-3 py-2 text-sm normal-case outline-none focus:border-black";
-const BOTAO =
-  "bg-black px-4 py-2 text-sm text-white hover:bg-red-600 disabled:opacity-50";
+import { supabase } from "../lib/supabase";
+import { CAMPO } from "../styles/classes";
+import Alert from "./ui/alert";
+import Button from "./ui/button";
+import FormField from "./ui/formField";
+import Leao from "./ui/leao";
+import type { AuthGateProps, BotaoSairProps, MolduraProps } from "../types/auth";
+
 
 // "local" encerra só este navegador: o usuário é compartilhado pela academia
 async function sair() {
@@ -14,20 +17,29 @@ async function sair() {
   if (error) window.alert(`Não foi possível sair: ${error.message}`);
 }
 
-export function BotaoSair({ className }: { className?: string }) {
+export function BotaoSair({ className }: BotaoSairProps) {
   return (
     <button type="button" onClick={sair}
-      className={className ?? "w-fit text-neutral-500 hover:text-red-600 transition-colors flex items-center gap-2"}>
-      <LogOut />
+      className={className ?? "flex w-fit items-center gap-3 py-2 text-sm font-semibold text-coliseu-muted transition-colors hover:text-coliseu-text"}>
+      <LogOut className="size-5" />
       Sair
     </button>
   );
 }
 
-function Moldura({ children }: { children: ReactNode }) {
+function Moldura({ children }: MolduraProps) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white p-4 text-black">
-      <div className="w-full max-w-sm border-t-2 border-red-600 pt-6">{children}</div>
+    <main className="grid min-h-screen lg:grid-cols-[1.2fr_1fr]">
+      <div className="relative hidden overflow-hidden bg-coliseu-red-dark lg:block">
+        <Leao className="surgir absolute left-1/2 top-1/2 w-[115%] -translate-1/2 mix-blend-multiply" />
+      </div>
+
+      <div className="flex items-center justify-center bg-coliseu-deep p-6">
+        <div className="surgir w-full max-w-sm">
+          <Leao className="mb-6 w-20 lg:hidden" />
+          {children}
+        </div>
+      </div>
     </main>
   );
 }
@@ -62,38 +74,32 @@ function Entrar() {
 
   return (
     <Moldura>
-      <h1 className="text-xl font-semibold">Gestão da academia</h1>
-      <p className="mt-1 text-sm text-neutral-500">Acesso restrito.</p>
+      <h1 className="letreiro text-7xl uppercase text-coliseu-text">Coliseu</h1>
+      <p className="mt-2 text-coliseu-muted">Entre para abrir a gestão da academia.</p>
 
       <form onSubmit={entrar} className="mt-6 space-y-4">
-        <label className="block text-xs font-medium uppercase">
-          E-mail
+        <FormField label="E-mail">
           <input type="email" name="email" required autoFocus autoComplete="username"
             value={email} className={CAMPO}
             onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label className="block text-xs font-medium uppercase">
-          Senha
+        </FormField>
+        <FormField label="Senha">
           <input type="password" name="password" required autoComplete="current-password"
             value={senha} className={CAMPO}
             onChange={(e) => setSenha(e.target.value)} />
-        </label>
+        </FormField>
 
-        {erro && (
-          <p role="alert" className="border-l-2 border-red-600 pl-3 text-sm text-red-600">
-            {erro}
-          </p>
-        )}
+        <Alert message={erro} />
 
-        <button disabled={enviando} className={`w-full ${BOTAO}`}>
+        <Button disabled={enviando} className="w-full">
           {enviando ? "Entrando..." : "Entrar"}
-        </button>
+        </Button>
       </form>
     </Moldura>
   );
 }
 
-export default function AuthGate({ children }: { children: ReactNode }) {
+export default function AuthGate({ children }: AuthGateProps) {
   // undefined = ainda lendo a sessão salva no navegador
   const [sessao, setSessao] = useState<Session | null | undefined>(undefined);
 

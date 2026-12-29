@@ -1,66 +1,56 @@
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import Button from "./button"
+import type { PaginationProps } from "../../types/ui"
 
-type PaginationProps = {
-  page: number
-  totalPages: number
-  onPageChange: (page: number) => void
-}
-
+/** Rodapé de lista: resumo à esquerda e, se houver mais de uma página, os botões. */
 export default function Pagination({
   page,
   totalPages,
-  onPageChange
+  onPageChange,
+  disabled = false,
+  summary,
+  className = ""
 }: PaginationProps) {
-  if (totalPages <= 1) return null
-
-  const pages = Array.from(
-    { length: totalPages },
-    (_, index) => index + 1
-  )
+  if (totalPages <= 1 && !summary) return null
 
   return (
-    <div className="flex flex-col items-center justify-between gap-3 border-t border-coliseu-border pt-4 sm:flex-row">
-      <p className="text-sm text-coliseu-muted">
-        Página <span className="font-semibold text-coliseu-text">{page}</span>
-        {" "}de{" "}
-        <span className="font-semibold text-coliseu-text">{totalPages}</span>
-      </p>
+    <footer
+      className={`flex flex-col gap-3 border-t border-coliseu-border bg-coliseu-background/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${className}`}
+    >
+      <p className="text-xs text-coliseu-muted">{summary}</p>
 
-      <div className="flex flex-wrap items-center justify-center gap-1">
-        <button
-          type="button"
-          onClick={() => onPageChange(page - 1)}
-          disabled={page <= 1}
-          className="flex size-9 items-center justify-center rounded-lg border border-coliseu-border text-coliseu-text transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label="Página anterior"
+      {totalPages > 1 && (
+        <nav
+          aria-label="Paginação"
+          className="flex items-center justify-between gap-3 sm:justify-end"
         >
-          ‹
-        </button>
-
-        {pages.map((number) => (
-          <button
-            key={number}
+          <Button
             type="button"
-            onClick={() => onPageChange(number)}
-            aria-current={page === number ? "page" : undefined}
-            className={`flex size-9 items-center justify-center rounded-lg text-sm font-medium transition ${page === number
-                ? "bg-coliseu-red text-white"
-                : "border border-coliseu-border text-coliseu-text hover:bg-coliseu-background"
-              }`}
+            variant="secondary"
+            aria-label="Página anterior"
+            disabled={disabled || page <= 1}
+            onClick={() => onPageChange(page - 1)}
           >
-            {number}
-          </button>
-        ))}
+            <ChevronLeft size={16} />
+            <span className="hidden sm:inline">Anterior</span>
+          </Button>
 
-        <button
-          type="button"
-          onClick={() => onPageChange(page + 1)}
-          disabled={page >= totalPages}
-          className="flex size-9 items-center justify-center rounded-lg border border-coliseu-border text-coliseu-text transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label="Próxima página"
-        >
-          ›
-        </button>
-      </div>
-    </div>
+          <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-coliseu-text">
+            {page} de {totalPages}
+          </span>
+
+          <Button
+            type="button"
+            variant="secondary"
+            aria-label="Próxima página"
+            disabled={disabled || page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+          >
+            <span className="hidden sm:inline">Próxima</span>
+            <ChevronRight size={16} />
+          </Button>
+        </nav>
+      )}
+    </footer>
   )
 }

@@ -1,15 +1,7 @@
+import { useEffect, useState, type FormEvent } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import {
-  AlertCircle,
   CalendarDays,
   Check,
-  ChevronLeft,
   ChevronRight,
   ClipboardCheck,
   Clock3,
@@ -18,192 +10,30 @@ import {
   Paperclip,
   Pencil,
   Plus,
-  RefreshCw,
   Save,
   Trash2,
-  X,
 } from "lucide-react";
 
-import { supabase } from "../lib/supabase";
-import PageHeader from "../components/ui/pageHeader";
-import { Anexos, AnexosPendentes } from "../components/anexos";
 import { enviarAnexo, removerArquivosDaOcorrencia } from "../lib/anexos";
+import { supabase } from "../lib/supabase";
+import { CAMPO_ROTULADO } from "../styles/classes";
+import { dataExtensa, dataHora, diaDaSemana, hoje, paraData } from "../utils/date";
+import { plural, totalDePaginas } from "../utils/format";
+import { Anexos, AnexosPendentes } from "../components/anexos";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
+import LoadState from "../components/ui/loadState";
+import Modal, { ModalHeader } from "../components/ui/modal";
+import PageHeader from "../components/ui/pageHeader";
+import Pagination from "../components/ui/pagination";
 import SectionCard from "../components/ui/sectionCard";
-
-type Ocorrencia = {
-  id: string;
-  data: string;
-  descricao: string;
-  conferida_em: string | null;
-  anexos?: { count: number }[];
-};
-
-type Janela =
-  | { modo: "ver"; item: Ocorrencia }
-  | {
-    modo: "editar";
-    original: Ocorrencia | null;
-    data: string;
-    descricao: string;
-    arquivos: File[]; // fotos de uma ocorrência nova, enviadas depois de salvar
-  };
+import StatCard from "../components/ui/statCard";
+import type { Janela, Ocorrencia } from "../types/ocorrencias";
 
 const POR_PAGINA = 20;
 
-const CAMPO =
-  "mt-1.5 w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-neutral-400 focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10 disabled:cursor-not-allowed disabled:opacity-60";
-
 const CHECK =
   "size-5 shrink-0 cursor-pointer rounded border-coliseu-border accent-coliseu-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 py-2.5 text-sm font-medium text-coliseu-text transition hover:border-neutral-300 hover:bg-coliseu-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
-
-function hoje() {
-  const d = new Date();
-  const dois = (n: number) => String(n).padStart(2, "0");
-
-  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-}
-
-function paraData(data: string) {
-  const [ano, mes, dia] = data.split("-").map(Number);
-  return new Date(ano, mes - 1, dia);
-}
-
-const dataExtensa = (data: string) =>
-  paraData(data).toLocaleDateString("pt-BR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
-const dataHora = (iso: string) => {
-  const d = new Date(iso);
-
-  return `${d.toLocaleDateString("pt-BR")} às ${d.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
-};
-
-const diaDaSemana = (data: string) =>
-  paraData(data).toLocaleDateString("pt-BR", {
-    weekday: "long",
-  });
-
-function Modal(props: {
-  titulo: string;
-  fecharNoFundo: boolean;
-  aoFechar: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-
-    if (!dialogo) return;
-
-    if (!dialogo.open) dialogo.showModal();
-
-    return () => {
-      if (dialogo.open) dialogo.close();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={props.titulo}
-      className="m-auto max-h-[90vh] w-[min(640px,calc(100%-2rem))] overflow-hidden rounded-2xl border border-coliseu-border bg-coliseu-surface p-0 text-coliseu-text shadow-2xl backdrop:bg-black/50"
-      onCancel={(e) => {
-        e.preventDefault();
-        props.aoFechar();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current && props.fecharNoFundo) {
-          props.aoFechar();
-        }
-      }}
-    >
-      <div className="flex max-h-[90vh] flex-col">{props.children}</div>
-    </dialog>
-  );
-}
-
-function AlertaErro({
-  mensagem,
-  aoFechar,
-}: {
-  mensagem: string;
-  aoFechar: () => void;
-}) {
-  if (!mensagem) return null;
-
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-    >
-      <AlertCircle size={18} className="mt-0.5 shrink-0" />
-
-      <p className="min-w-0 flex-1">{mensagem}</p>
-
-      <button
-        type="button"
-        aria-label="Fechar aviso"
-        onClick={aoFechar}
-        className="rounded-md p-1 text-red-600 transition hover:bg-red-100 hover:text-red-800"
-      >
-        <X size={16} />
-      </button>
-    </div>
-  );
-}
-
-function Indicador({
-  titulo,
-  valor,
-  detalhe,
-  destaque = false,
-  icon,
-}: {
-  titulo: string;
-  valor: ReactNode;
-  detalhe: string;
-  destaque?: boolean;
-  icon: ReactNode;
-}) {
-  return (
-    <div className="rounded-xl border border-coliseu-border bg-coliseu-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-coliseu-muted">{titulo}</p>
-
-        <span
-          className={`flex size-9 items-center justify-center rounded-lg ${destaque
-            ? "bg-coliseu-red-light text-coliseu-red"
-            : "bg-coliseu-background text-coliseu-muted"
-            }`}
-        >
-          {icon}
-        </span>
-      </div>
-
-      <p
-        className={`mt-3 text-2xl font-bold tabular-nums ${destaque ? "text-coliseu-red" : "text-coliseu-text"
-          }`}
-      >
-        {valor}
-      </p>
-
-      <p className="mt-1 text-xs text-coliseu-muted">{detalhe}</p>
-    </div>
-  );
-}
 
 export default function Ocorrencias() {
   const [lista, setLista] = useState<Ocorrencia[] | null>(null);
@@ -431,37 +261,18 @@ export default function Ocorrencias() {
     setVersao((v) => v + 1);
   }
 
-  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const paginas = totalDePaginas(total, POR_PAGINA);
 
   if (!lista) {
     return (
-      <section className="w-full space-y-4">
-        {erro ? (
-          <>
-            <AlertaErro mensagem={erro} aoFechar={() => setErro("")} />
-
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 text-sm font-medium text-coliseu-red hover:underline"
-              onClick={() => {
-                setErro("");
-                setVersao((v) => v + 1);
-              }}
-            >
-              <RefreshCw size={15} />
-              Tentar novamente
-            </button>
-          </>
-        ) : (
-          <div className="flex min-h-40 items-center justify-center gap-3 text-sm text-coliseu-muted">
-            <LoaderCircle
-              size={20}
-              className="animate-spin text-coliseu-red"
-            />
-            Carregando ocorrências...
-          </div>
-        )}
-      </section>
+      <LoadState
+        message="Carregando ocorrências..."
+        error={erro}
+        onRetry={() => {
+          setErro("");
+          setVersao((v) => v + 1);
+        }}
+      />
     );
   }
 
@@ -470,47 +281,46 @@ export default function Ocorrencias() {
       <PageHeader
         title="Ocorrências"
         description="Registre e acompanhe as fiscalizações realizadas."
-        icon={<FileText size={21} />}
         action={
-          <button
+          <Button
             type="button"
             disabled={ocupado}
             onClick={() => editar(null)}
-            className={BOTAO_PRIMARIO}
+            variant="primary"
           >
             <Plus size={18} />
             Nova ocorrência
-          </button>
+          </Button>
         }
       />
 
       {!janela && (
-        <AlertaErro mensagem={erro} aoFechar={() => setErro("")} />
+        <Alert message={erro} onClose={() => setErro("")} />
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Indicador
-          titulo="Total de ocorrências"
-          valor={total}
-          detalhe="Registros no histórico"
+        <StatCard
+          label="Total de ocorrências"
+          value={total}
+          description="Registros no histórico"
           icon={<FileText size={18} />}
         />
 
-        <Indicador
-          titulo="Aguardando conferência"
-          valor={pendentes}
-          detalhe={
+        <StatCard
+          label="Aguardando conferência"
+          value={pendentes}
+          description={
             pendentes === 0
               ? "Tudo conferido pelo dono"
               : "Ainda não conferidas pelo dono"
           }
-          destaque={pendentes > 0}
+          tone={pendentes > 0 ? "highlight" : "default"}
           icon={<ClipboardCheck size={18} />}
         />
 
-        <Indicador
-          titulo="Página atual"
-          valor={
+        <StatCard
+          label="Página atual"
+          value={
             <>
               {pagina}
               <span className="ml-1 text-base font-medium text-coliseu-muted">
@@ -518,8 +328,7 @@ export default function Ocorrencias() {
               </span>
             </>
           }
-          detalhe={`Até ${POR_PAGINA} registros por página`}
-          destaque
+          description={`Até ${POR_PAGINA} registros por página`}
           icon={<CalendarDays size={18} />}
         />
       </div>
@@ -532,7 +341,7 @@ export default function Ocorrencias() {
             <span className="inline-flex items-center gap-2 text-xs text-coliseu-muted">
               <LoaderCircle
                 size={14}
-                className="animate-spin text-coliseu-red"
+                className="animate-spin text-coliseu-red-bright"
               />
               Atualizando
             </span>
@@ -546,7 +355,7 @@ export default function Ocorrencias() {
         >
           {lista.length === 0 ? (
             <li className="flex flex-col items-center px-5 py-12 text-center">
-              <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-coliseu-red-light text-coliseu-red">
+              <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-coliseu-red-light text-coliseu-red-bright">
                 <FileText size={25} />
               </div>
 
@@ -559,21 +368,22 @@ export default function Ocorrencias() {
                 histórico.
               </p>
 
-              <button
+              <Button
                 type="button"
                 disabled={ocupado}
                 onClick={() => editar(null)}
-                className={`${BOTAO_PRIMARIO} mt-5`}
+                variant="primary"
+                className="mt-5"
               >
                 <Plus size={17} />
                 Nova ocorrência
-              </button>
+              </Button>
             </li>
           ) : (
             lista.map((o) => (
               <li
                 key={o.id}
-                className="flex items-stretch transition hover:bg-coliseu-background/70"
+                className="flex items-stretch transition hover:bg-coliseu-raised/70"
               >
                 <div className="flex items-center pl-4 sm:pl-5">
                   <input
@@ -594,7 +404,7 @@ export default function Ocorrencias() {
                   onClick={() => abrir({ modo: "ver", item: o })}
                   className="group flex min-w-0 flex-1 items-start gap-3 py-5 pl-3 pr-4 text-left disabled:cursor-not-allowed sm:gap-4 sm:pl-4 sm:pr-5"
                 >
-                  <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl border border-coliseu-red/10 bg-coliseu-red-light text-coliseu-red">
+                  <div className="flex size-11 shrink-0 flex-col items-center justify-center rounded-xl border border-coliseu-red/10 bg-coliseu-red-light text-coliseu-red-bright">
                     <span className="text-base font-bold leading-none tabular-nums">
                       {paraData(o.data)
                         .getDate()
@@ -610,7 +420,7 @@ export default function Ocorrencias() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-sm font-semibold text-coliseu-text transition group-hover:text-coliseu-red">
+                      <span className="text-sm font-semibold text-coliseu-text transition group-hover:text-coliseu-red-bright">
                         {dataExtensa(o.data)}
                       </span>
 
@@ -630,11 +440,11 @@ export default function Ocorrencias() {
 
                       {o.conferida_em ? (
                         <span className="inline-flex items-center gap-1 rounded-md bg-coliseu-background px-2 py-0.5 text-[11px] font-semibold text-coliseu-text">
-                          <Check size={12} className="text-coliseu-red" />
+                          <Check size={12} className="text-coliseu-red-bright" />
                           Conferida
                         </span>
                       ) : (
-                        <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[11px] font-semibold text-coliseu-red">
+                        <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[11px] font-semibold text-coliseu-red-bright">
                           Aguardando conferência
                         </span>
                       )}
@@ -644,7 +454,7 @@ export default function Ocorrencias() {
                       {o.descricao}
                     </p>
 
-                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-coliseu-red sm:opacity-0 sm:transition sm:group-hover:opacity-100">
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-coliseu-red-bright sm:opacity-0 sm:transition sm:group-hover:opacity-100">
                       Ver detalhes
                       <ChevronRight size={14} />
                     </span>
@@ -652,7 +462,7 @@ export default function Ocorrencias() {
 
                   <ChevronRight
                     size={19}
-                    className="mt-1 shrink-0 text-neutral-300 transition group-hover:translate-x-0.5 group-hover:text-coliseu-red"
+                    className="mt-1 shrink-0 text-coliseu-muted transition group-hover:translate-x-0.5 group-hover:text-coliseu-red-bright"
                   />
                 </button>
               </li>
@@ -660,51 +470,25 @@ export default function Ocorrencias() {
           )}
         </ul>
 
-        <div className="-mx-4 mt-2 flex flex-col gap-3 border-t border-coliseu-border bg-coliseu-background/60 px-4 py-4 sm:-mx-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <span className="text-xs text-coliseu-muted">
-            {total === 0
+        <Pagination
+          page={pagina}
+          totalPages={paginas}
+          onPageChange={setPagina}
+          disabled={atualizando}
+          summary={
+            total === 0
               ? "Nenhuma ocorrência registrada."
-              : `Exibindo ${lista.length} de ${total} ${total === 1 ? "ocorrência" : "ocorrências"
-              }`}
-          </span>
-
-          {paginas > 1 && (
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <button
-                type="button"
-                aria-label="Página anterior"
-                className={BOTAO_SECUNDARIO}
-                disabled={atualizando || pagina <= 1}
-                onClick={() => setPagina((p) => p - 1)}
-              >
-                <ChevronLeft size={16} />
-                <span className="hidden sm:inline">Anterior</span>
-              </button>
-
-              <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-coliseu-text">
-                {pagina} de {paginas}
-              </span>
-
-              <button
-                type="button"
-                aria-label="Próxima página"
-                className={BOTAO_SECUNDARIO}
-                disabled={atualizando || pagina >= paginas}
-                onClick={() => setPagina((p) => p + 1)}
-              >
-                <span className="hidden sm:inline">Próxima</span>
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </div>
+              : `Exibindo ${lista.length} de ${plural(total, "ocorrência", "ocorrências")}`
+          }
+          className="-mx-4 mt-2 sm:-mx-5"
+        />
       </SectionCard>
 
       {janela && (
         <Modal
-          aoFechar={fechar}
-          fecharNoFundo={janela.modo === "ver"}
-          titulo={
+          onClose={fechar}
+          closeOnBackdrop={janela.modo === "ver"}
+          title={
             janela.modo === "ver"
               ? `Ocorrência de ${dataExtensa(janela.item.data)}`
               : janela.original
@@ -714,34 +498,18 @@ export default function Ocorrencias() {
         >
           {janela.modo === "ver" ? (
             <div className="flex min-h-0 flex-col">
-              <header className="flex items-start justify-between gap-4 border-b border-coliseu-border px-5 py-5">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-coliseu-red/10 bg-coliseu-red-light text-coliseu-red">
-                    <CalendarDays size={20} />
-                  </div>
-
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-bold leading-tight text-coliseu-text">
-                      {dataExtensa(janela.item.data)}
-                    </h3>
-
-                    <p className="mt-1 flex items-center gap-1.5 text-xs capitalize text-coliseu-muted">
-                      <Clock3 size={13} />
-                      {diaDaSemana(janela.item.data)}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  aria-label="Fechar"
-                  disabled={ocupado}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-background hover:text-coliseu-text disabled:opacity-50"
-                  onClick={fechar}
-                >
-                  <X size={19} />
-                </button>
-              </header>
+              <ModalHeader
+                title={dataExtensa(janela.item.data)}
+                description={
+                  <span className="flex items-center gap-1.5 text-xs capitalize">
+                    <Clock3 size={13} />
+                    {diaDaSemana(janela.item.data)}
+                  </span>
+                }
+                icon={<CalendarDays size={20} />}
+                disabled={ocupado}
+                onClose={fechar}
+              />
 
               <div className="min-h-0 overflow-y-auto px-5 py-6">
                 <label className="mb-6 flex cursor-pointer items-start gap-3 rounded-xl border border-coliseu-border bg-coliseu-background/60 p-4">
@@ -770,7 +538,7 @@ export default function Ocorrencias() {
                   {conferindo === janela.item.id && (
                     <LoaderCircle
                       size={16}
-                      className="mt-0.5 shrink-0 animate-spin text-coliseu-red"
+                      className="mt-0.5 shrink-0 animate-spin text-coliseu-red-bright"
                     />
                   )}
                 </label>
@@ -796,9 +564,9 @@ export default function Ocorrencias() {
 
               {erro && (
                 <div className="px-5 pb-3">
-                  <AlertaErro
-                    mensagem={erro}
-                    aoFechar={() => setErro("")}
+                  <Alert
+                    message={erro}
+                    onClose={() => setErro("")}
                   />
                 </div>
               )}
@@ -807,7 +575,7 @@ export default function Ocorrencias() {
                 <button
                   type="button"
                   disabled={ocupado}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-coliseu-red-bright transition hover:bg-coliseu-red-light disabled:opacity-50"
                   onClick={() => excluir(janela.item)}
                 >
                   {ocupado ? (
@@ -818,42 +586,30 @@ export default function Ocorrencias() {
                   {ocupado ? "Excluindo..." : "Excluir ocorrência"}
                 </button>
 
-                <button
+                <Button
                   type="button"
                   disabled={ocupado}
-                  className={BOTAO_PRIMARIO}
+                  variant="primary"
                   onClick={() => editar(janela.item)}
                 >
                   <Pencil size={16} />
                   Editar ocorrência
-                </button>
+                </Button>
               </footer>
             </div>
           ) : (
             <form onSubmit={salvar} className="flex min-h-0 flex-col">
-              <header className="border-b border-coliseu-border px-5 py-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-coliseu-red-light text-coliseu-red">
-                    {janela.original ? (
-                      <Pencil size={19} />
-                    ) : (
-                      <Plus size={20} />
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-coliseu-text">
-                      {janela.original
-                        ? "Editar ocorrência"
-                        : "Nova ocorrência"}
-                    </h3>
-
-                    <p className="mt-0.5 text-sm text-coliseu-muted">
-                      Registre os dados da fiscalização realizada.
-                    </p>
-                  </div>
-                </div>
-              </header>
+              <ModalHeader
+                title={
+                  janela.original ? "Editar ocorrência" : "Nova ocorrência"
+                }
+                description="Registre os dados da fiscalização realizada."
+                icon={
+                  janela.original ? <Pencil size={19} /> : <Plus size={20} />
+                }
+                disabled={ocupado}
+                onClose={fechar}
+              />
 
               <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5">
                 <label className="block max-w-xs text-sm font-semibold text-coliseu-text">
@@ -864,7 +620,7 @@ export default function Ocorrencias() {
                     max={hoje()}
                     disabled={ocupado}
                     value={janela.data}
-                    className={CAMPO}
+                    className={CAMPO_ROTULADO}
                     onChange={(e) =>
                       setJanela({ ...janela, data: e.target.value })
                     }
@@ -884,7 +640,7 @@ export default function Ocorrencias() {
                     maxLength={5000}
                     disabled={ocupado}
                     value={janela.descricao}
-                    className={`${CAMPO} resize-y leading-relaxed`}
+                    className={`${CAMPO_ROTULADO} resize-y leading-relaxed`}
                     placeholder="Descreva o que foi observado durante a fiscalização..."
                     onChange={(e) =>
                       setJanela({
@@ -916,27 +672,27 @@ export default function Ocorrencias() {
                 )}
 
                 {erro && (
-                  <AlertaErro
-                    mensagem={erro}
-                    aoFechar={() => setErro("")}
+                  <Alert
+                    message={erro}
+                    onClose={() => setErro("")}
                   />
                 )}
               </div>
 
               <footer className="flex flex-col-reverse gap-2 border-t border-coliseu-border bg-coliseu-background/60 px-5 py-4 sm:flex-row sm:justify-end">
-                <button
+                <Button
                   type="button"
                   disabled={ocupado}
-                  className={BOTAO_SECUNDARIO}
+                  variant="secondary"
                   onClick={cancelar}
                 >
                   Cancelar
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="submit"
                   disabled={ocupado}
-                  className={BOTAO_PRIMARIO}
+                  variant="primary"
                 >
                   {ocupado ? (
                     <LoaderCircle size={16} className="animate-spin" />
@@ -948,7 +704,7 @@ export default function Ocorrencias() {
                       ? "Salvando e enviando fotos..."
                       : "Salvando..."
                     : "Salvar ocorrência"}
-                </button>
+                </Button>
               </footer>
             </form>
           )}

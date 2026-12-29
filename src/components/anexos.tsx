@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertCircle,
-  ImagePlus,
-  LoaderCircle,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ImagePlus, LoaderCircle, Trash2, X } from "lucide-react";
 
 import {
   MAX_ORIGINAL,
@@ -15,11 +9,11 @@ import {
   linksTemporarios,
   listarAnexos,
   tamanhoLegivel,
-  type Anexo,
 } from "../lib/anexos";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2 text-sm font-medium text-coliseu-text transition hover:border-neutral-300 hover:bg-coliseu-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coliseu-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+import Alert from "./ui/alert";
+import Button from "./ui/button";
+import Modal, { ModalHeader } from "./ui/modal";
+import type { Anexo, AnexosPendentesProps, AnexosProps } from "../types/anexos";
 
 const TILE =
   "relative aspect-square overflow-hidden rounded-lg border border-coliseu-border bg-coliseu-background";
@@ -27,111 +21,13 @@ const TILE =
 const BOTAO_TILE =
   "absolute right-1 top-1 flex size-7 items-center justify-center rounded-md bg-black/60 text-white transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50";
 
-function Aviso({ texto, aoFechar }: { texto: string; aoFechar: () => void }) {
-  if (!texto) return null;
-
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-    >
-      <AlertCircle size={15} className="mt-0.5 shrink-0" />
-      <p className="min-w-0 flex-1 whitespace-pre-line">{texto}</p>
-      <button
-        type="button"
-        aria-label="Fechar aviso"
-        onClick={aoFechar}
-        className="rounded p-0.5 text-red-600 hover:bg-red-100"
-      >
-        <X size={14} />
-      </button>
-    </div>
-  );
-}
-
-function Ampliada({
-  url,
-  nome,
-  aoFechar,
-}: {
-  url: string;
-  nome: string;
-  aoFechar: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-
-    if (dialogo && !dialogo.open) dialogo.showModal();
-
-    return () => {
-      if (dialogo?.open) dialogo.close();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={`Foto ${nome}`}
-      className="m-auto max-h-[92vh] max-w-[min(960px,calc(100%-1rem))] overflow-hidden rounded-2xl border border-coliseu-border bg-coliseu-surface p-0 shadow-2xl backdrop:bg-black/70"
-      onCancel={(e) => {
-        e.preventDefault();
-        aoFechar();
-      }}
-      onClick={(e) => {
-        if (e.target === ref.current) aoFechar();
-      }}
-    >
-      <div className="flex max-h-[92vh] flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-coliseu-border px-4 py-3">
-          <p className="min-w-0 truncate text-sm font-semibold text-coliseu-text">
-            {nome}
-          </p>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-medium text-coliseu-red hover:underline"
-            >
-              Abrir em nova aba
-            </a>
-
-            <button
-              type="button"
-              aria-label="Fechar foto"
-              onClick={aoFechar}
-              className="flex size-8 items-center justify-center rounded-lg text-coliseu-muted hover:bg-coliseu-background hover:text-coliseu-text"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="min-h-0 overflow-auto bg-black/5 p-2">
-          <img
-            src={url}
-            alt={nome}
-            className="mx-auto max-h-[78vh] w-auto max-w-full rounded-lg object-contain"
-          />
-        </div>
-      </div>
-    </dialog>
-  );
-}
-
 // ---------------------------------------------------------------------
 // Fotos de uma ocorrência já salva: ver, anexar e excluir
 // ---------------------------------------------------------------------
 export function Anexos({
   ocorrenciaId,
   aoMudar,
-}: {
-  ocorrenciaId: string;
-  aoMudar?: () => void;
-}) {
+}: AnexosProps) {
   const [itens, setItens] = useState<Anexo[] | null>(null);
   const [links, setLinks] = useState<Record<string, string>>({});
   const [enviando, setEnviando] = useState(0);
@@ -224,19 +120,20 @@ export function Anexos({
           </h4>
         </div>
 
-        <button
+        <Button
           type="button"
           disabled={ocupado || cheio || !itens}
-          className={BOTAO_SECUNDARIO}
+          variant="secondary"
+          size="sm"
           onClick={() => entrada.current?.click()}
         >
           {enviando > 0 ? (
-            <LoaderCircle size={16} className="animate-spin text-coliseu-red" />
+            <LoaderCircle size={16} className="animate-spin text-coliseu-red-bright" />
           ) : (
             <ImagePlus size={16} />
           )}
           {enviando > 0 ? "Enviando..." : "Anexar foto"}
-        </button>
+        </Button>
 
         <input
           ref={entrada}
@@ -249,11 +146,11 @@ export function Anexos({
         />
       </div>
 
-      <Aviso texto={erro} aoFechar={() => setErro("")} />
+      <Alert message={erro} onClose={() => setErro("")} />
 
       {!itens ? (
         <p className="flex items-center gap-2 text-xs text-coliseu-muted">
-          <LoaderCircle size={14} className="animate-spin text-coliseu-red" />
+          <LoaderCircle size={14} className="animate-spin text-coliseu-red-bright" />
           Carregando fotos...
         </p>
       ) : total === 0 && enviando === 0 ? (
@@ -300,18 +197,42 @@ export function Anexos({
 
           {Array.from({ length: enviando }).map((_, i) => (
             <li key={`env-${i}`} className={`${TILE} flex items-center justify-center`}>
-              <LoaderCircle size={20} className="animate-spin text-coliseu-red" />
+              <LoaderCircle size={20} className="animate-spin text-coliseu-red-bright" />
             </li>
           ))}
         </ul>
       )}
 
       {aberta && links[aberta.caminho] && (
-        <Ampliada
-          url={links[aberta.caminho]}
-          nome={aberta.nome}
-          aoFechar={() => setAberta(null)}
-        />
+        <Modal
+          title={`Foto ${aberta.nome}`}
+          size="fit"
+          closeOnBackdrop
+          onClose={() => setAberta(null)}
+        >
+          <ModalHeader
+            title={aberta.nome}
+            description={
+              <a
+                href={links[aberta.caminho]}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium text-coliseu-red-bright hover:underline"
+              >
+                Abrir em nova aba
+              </a>
+            }
+            onClose={() => setAberta(null)}
+          />
+
+          <div className="min-h-0 overflow-auto bg-black/5 p-2">
+            <img
+              src={links[aberta.caminho]}
+              alt={aberta.nome}
+              className="mx-auto max-h-[75vh] w-auto max-w-full rounded-lg object-contain"
+            />
+          </div>
+        </Modal>
       )}
     </div>
   );
@@ -325,11 +246,7 @@ export function AnexosPendentes({
   arquivos,
   aoMudar,
   desabilitado,
-}: {
-  arquivos: File[];
-  aoMudar: (arquivos: File[]) => void;
-  desabilitado?: boolean;
-}) {
+}: AnexosPendentesProps) {
   const entrada = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState("");
   const [previas, setPrevias] = useState<string[]>([]);
@@ -383,15 +300,16 @@ export function AnexosPendentes({
           </span>
         </p>
 
-        <button
+        <Button
           type="button"
           disabled={desabilitado || arquivos.length >= MAX_POR_ITEM}
-          className={BOTAO_SECUNDARIO}
+          variant="secondary"
+          size="sm"
           onClick={() => entrada.current?.click()}
         >
           <ImagePlus size={16} />
           Escolher fotos
-        </button>
+        </Button>
 
         <input
           ref={entrada}
@@ -404,7 +322,7 @@ export function AnexosPendentes({
         />
       </div>
 
-      <Aviso texto={aviso} aoFechar={() => setAviso("")} />
+      <Alert message={aviso} onClose={() => setAviso("")} />
 
       {arquivos.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">

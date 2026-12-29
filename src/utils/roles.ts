@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase"; // ajuste para o caminho do seu client
 
-export type Papel = "admin" | "gestao";
+import { supabase } from "../lib/supabase";
+import type { Papel } from "../types/roles";
 
 // guarda a resposta enquanto a sessão não muda (login/logout limpam)
 let guardado: Promise<Papel> | null = null;

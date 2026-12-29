@@ -14,8 +14,13 @@ import Eventos from "./tabs/eventos"
 function App() {
   const [tab, setTab] = useState("Dashboard")
 
+  function irPara(tela: string) {
+    setTab(tela)
+    window.scrollTo(0, 0)
+  }
+
   const tabContent: Record<string, React.JSX.Element> = {
-    Dashboard: <Dashboard />,
+    Dashboard: <Dashboard irPara={irPara} />,
     Pagamentos: <Pagamentos />,
     Vendas: <Vendas />,
     "Ocorrências": <Ocorrencias />,
@@ -28,10 +33,12 @@ function App() {
 
   return (
     <div className="flex min-h-screen flex-col bg-coliseu-background md:flex-row">
-      <Aside tab={tab} setTab={setTab} />
+      <Aside tab={tab} irPara={irPara} />
 
-      <main className="min-w-0 flex-1 overflow-x-hidden p-4 md:p-6">
-        {tabContent[tab]}
+      <main className="min-w-0 flex-1 overflow-x-hidden p-4 md:p-8">
+        <div key={tab} className="surgir mx-auto max-w-7xl">
+          {tabContent[tab]}
+        </div>
       </main>
     </div>
   )

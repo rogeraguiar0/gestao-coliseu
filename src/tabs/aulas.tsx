@@ -1,98 +1,35 @@
-
 import { useEffect, useState } from "react";
 import {
+  AlertCircle,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Clock,
-  AlertCircle,
+  Dumbbell,
   Save,
   Undo2,
-  Dumbbell,
   XCircle,
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-
+import { DIAS } from "../utils/constants";
+import { brCurta, segundaAtual, somarDias } from "../utils/date";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
 import PageHeader from "../components/ui/pageHeader";
 import SectionCard from "../components/ui/sectionCard";
-
-type Aula = {
-  id: string;
-  modalidade_id: string;
-  dia_semana: number;
-  horario: string;
-  professor_id: string | null;
-  modalidades: { nome: string };
-};
-
-type Professor = {
-  id: string;
-  nome: string;
-  ativo: boolean;
-};
-
-type Vinculo = {
-  professor_id: string;
-  modalidade_id: string;
-};
-
-type Escala = {
-  aula_id: string;
-  professor_id: string | null;
-  cancelada: boolean;
-};
-
-type Dados = {
-  semana: string | null;
-  aulas: Aula[];
-  professores: Professor[];
-  vinculos: Vinculo[];
-  escala: Escala[];
-};
-
-const DIAS = [
-  "Segunda",
-  "Terça",
-  "Quarta",
-  "Quinta",
-  "Sexta",
-  "Sábado",
-];
+import type { Aula, Dados, Escala, Professor, Vinculo } from "../types/aulas";
 
 const CORES_MODALIDADE: Record<string, string> = {
-  Funcional: "border-l-emerald-500 bg-emerald-50/50",
-  "Muay Thai": "border-l-red-500 bg-red-50/50",
-  "Jiu-Jitsu": "border-l-blue-500 bg-blue-50/50",
+  Funcional: "border-l-coliseu-ok bg-coliseu-ok-light/50",
+  "Muay Thai": "border-l-coliseu-red bg-coliseu-red-light/50",
+  "Jiu-Jitsu": "border-l-coliseu-info bg-coliseu-info-light/50",
 };
 
 const DOT_MODALIDADE: Record<string, string> = {
-  Funcional: "bg-emerald-500",
-  "Muay Thai": "bg-red-500",
-  "Jiu-Jitsu": "bg-blue-500",
-};
-
-const paraISO = (d: Date) =>
-  [d.getFullYear(), d.getMonth() + 1, d.getDate()]
-    .map((n) => String(n).padStart(2, "0"))
-    .join("-");
-
-const somarDias = (iso: string, n: number) => {
-  const [a, m, d] = iso.split("-").map(Number);
-  return paraISO(new Date(a, m - 1, d + n));
-};
-
-const diaMes = (iso: string) =>
-  iso.split("-").reverse().slice(0, 2).join("/");
-
-const segundaAtual = () => {
-  const hoje = new Date();
-  const dia = hoje.getDay();
-
-  return somarDias(
-    paraISO(hoje),
-    dia === 0 ? 1 : 1 - dia
-  );
+  Funcional: "bg-coliseu-ok",
+  "Muay Thai": "bg-coliseu-red",
+  "Jiu-Jitsu": "bg-coliseu-info",
 };
 
 async function buscarDados(semana: string | null): Promise<Dados> {
@@ -143,24 +80,6 @@ async function buscarDados(semana: string | null): Promise<Dados> {
 
 const BOTAO_ABA =
   "rounded-lg px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 py-2.5 text-sm font-medium text-coliseu-muted transition hover:bg-neutral-50 hover:text-coliseu-text disabled:cursor-not-allowed disabled:opacity-50";
-
-function FeedbackErro({ mensagem }: { mensagem: string }) {
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-    >
-      <AlertCircle size={18} className="mt-0.5 shrink-0" />
-      <p className="min-w-0">{mensagem}</p>
-    </div>
-  );
-}
 
 function Legenda() {
   return (
@@ -361,8 +280,8 @@ export default function AulaTab() {
         disabled={salvando}
         onChange={(e) => alterar(aula, e.target.value)}
         className={`mt-2 w-full min-w-0 rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-coliseu-red/10 ${aula.id in alteracoes
-            ? "border-coliseu-red/40 bg-coliseu-red-light font-medium text-coliseu-red"
-            : "border-coliseu-border bg-coliseu-surface text-coliseu-text hover:border-neutral-300"
+            ? "border-coliseu-red/40 bg-coliseu-red-light font-medium text-coliseu-red-bright"
+            : "border-coliseu-border bg-coliseu-surface text-coliseu-text hover:border-coliseu-steel"
           }`}
       >
         {!padrao && <option value="">A definir</option>}
@@ -433,7 +352,7 @@ export default function AulaTab() {
   function renderAula(aula: Aula) {
     const cor =
       CORES_MODALIDADE[aula.modalidades.nome] ??
-      "border-l-neutral-400 bg-neutral-50";
+      "border-l-coliseu-steel bg-coliseu-background";
 
     const pendente = aula.id in alteracoes;
 
@@ -448,14 +367,14 @@ export default function AulaTab() {
           </p>
 
           {pendente && (
-            <span className="shrink-0 rounded-full bg-coliseu-red-light px-2 py-0.5 text-[10px] font-semibold text-coliseu-red">
+            <span className="shrink-0 rounded-full bg-coliseu-red-light px-2 py-0.5 text-[10px] font-semibold text-coliseu-red-bright">
               Alterado
             </span>
           )}
         </div>
 
         {cancelada(aula) ? (
-          <div className="mt-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          <div className="mt-2 flex items-center gap-2 rounded-lg bg-coliseu-red-light px-3 py-2 text-xs font-medium text-coliseu-red-bright">
             <XCircle size={15} />
             Aula cancelada
           </div>
@@ -470,7 +389,6 @@ export default function AulaTab() {
     <section className="w-full min-w-0 space-y-6">
       {/* Cabeçalho */}
       <PageHeader
-        icon={<CalendarDays size={21} />}
         title="Aulas"
         description="Grade de horários e escala de professores."
         action={
@@ -484,7 +402,7 @@ export default function AulaTab() {
               </span>
 
               {editando && (
-                <span className="rounded-full bg-coliseu-red-light px-3 py-1.5 text-xs font-semibold text-coliseu-red">
+                <span className="rounded-full bg-coliseu-red-light px-3 py-1.5 text-xs font-semibold text-coliseu-red-bright">
                   {total} pendente(s)
                 </span>
               )}
@@ -499,12 +417,12 @@ export default function AulaTab() {
           <div
             role="group"
             aria-label="Tipo de grade"
-            className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1"
+            className="grid grid-cols-2 gap-1 rounded-lg bg-coliseu-background p-1"
           >
             <button
               type="button"
               className={`${BOTAO_ABA} ${!semana
-                  ? "bg-white text-coliseu-text shadow-sm"
+                  ? "bg-coliseu-text text-coliseu-background"
                   : "text-coliseu-muted hover:text-coliseu-text"
                 }`}
               disabled={editando}
@@ -516,7 +434,7 @@ export default function AulaTab() {
             <button
               type="button"
               className={`${BOTAO_ABA} ${semana
-                  ? "bg-white text-coliseu-text shadow-sm"
+                  ? "bg-coliseu-text text-coliseu-background"
                   : "text-coliseu-muted hover:text-coliseu-text"
                 }`}
               disabled={editando}
@@ -532,7 +450,7 @@ export default function AulaTab() {
                 type="button"
                 aria-label="Semana anterior"
                 disabled={editando}
-                className="flex size-9 items-center justify-center rounded-md text-coliseu-muted transition hover:bg-neutral-100 disabled:opacity-30"
+                className="flex size-9 items-center justify-center rounded-md text-coliseu-muted transition hover:bg-coliseu-raised disabled:opacity-30"
                 onClick={() => setSemana(somarDias(semana, -7))}
               >
                 <ChevronLeft size={19} />
@@ -544,7 +462,7 @@ export default function AulaTab() {
                 </p>
 
                 <p className="text-sm font-semibold text-coliseu-text">
-                  {diaMes(semana)} a {diaMes(somarDias(semana, 5))}
+                  {brCurta(semana)} a {brCurta(somarDias(semana, 5))}
                 </p>
               </div>
 
@@ -552,7 +470,7 @@ export default function AulaTab() {
                 type="button"
                 aria-label="Próxima semana"
                 disabled={editando}
-                className="flex size-9 items-center justify-center rounded-md text-coliseu-muted transition hover:bg-neutral-100 disabled:opacity-30"
+                className="flex size-9 items-center justify-center rounded-md text-coliseu-muted transition hover:bg-coliseu-raised disabled:opacity-30"
                 onClick={() => setSemana(somarDias(semana, 7))}
               >
                 <ChevronRight size={19} />
@@ -562,7 +480,7 @@ export default function AulaTab() {
         </div>
 
         {editando && (
-          <p className="mt-3 flex items-center gap-2 text-xs text-amber-700">
+          <p className="mt-3 flex items-center gap-2 text-xs text-coliseu-warn">
             <AlertCircle size={14} />
             Finalize ou descarte as alterações antes de trocar a visualização.
           </p>
@@ -570,21 +488,21 @@ export default function AulaTab() {
       </div>
 
       {/* Erro */}
-      {erro && <FeedbackErro mensagem={erro} />}
+      <Alert message={erro} />
 
       {/* Carregamento */}
       {!pronto ? (
         <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-coliseu-border bg-coliseu-surface">
           {erro ? (
             <>
-              <AlertCircle size={24} className="text-red-500" />
+              <AlertCircle size={24} className="text-coliseu-red-bright" />
               <p className="text-sm text-coliseu-muted">
                 Não foi possível carregar a grade.
               </p>
             </>
           ) : (
             <>
-              <div className="size-7 animate-spin rounded-full border-2 border-neutral-200 border-t-coliseu-red" />
+              <div className="size-7 animate-spin rounded-full border-2 border-coliseu-border border-t-coliseu-red" />
               <p className="text-sm text-coliseu-muted">
                 Carregando aulas...
               </p>
@@ -611,7 +529,7 @@ export default function AulaTab() {
                 <button
                   type="button"
                   onClick={() => setFiltro("")}
-                  className="text-xs font-medium text-coliseu-red transition hover:underline"
+                  className="text-xs font-medium text-coliseu-red-bright transition hover:underline"
                 >
                   Limpar filtro
                 </button>
@@ -628,8 +546,8 @@ export default function AulaTab() {
                 aria-pressed={filtro === ""}
                 onClick={() => setFiltro("")}
                 className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${filtro === ""
-                    ? "border-coliseu-dark bg-coliseu-dark text-white"
-                    : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red"
+                    ? "border-coliseu-text bg-coliseu-text text-coliseu-background"
+                    : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red-bright"
                   }`}
               >
                 Todas
@@ -642,8 +560,8 @@ export default function AulaTab() {
                   aria-pressed={filtro === modalidade.id}
                   onClick={() => setFiltro(modalidade.id)}
                   className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${filtro === modalidade.id
-                      ? "border-coliseu-dark bg-coliseu-dark text-white"
-                      : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red"
+                      ? "border-coliseu-text bg-coliseu-text text-coliseu-background"
+                      : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red-bright"
                     }`}
                 >
                   {modalidade.nome}
@@ -659,7 +577,7 @@ export default function AulaTab() {
           {/* Nenhuma aula */}
           {horarios.length === 0 ? (
             <div className="rounded-xl border border-dashed border-coliseu-border px-4 py-14 text-center">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-neutral-100 text-coliseu-muted">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-coliseu-raised text-coliseu-muted">
                 <Dumbbell size={22} />
               </div>
 
@@ -701,7 +619,7 @@ export default function AulaTab() {
                       aria-pressed={diaCelular === i + 1}
                       onClick={() => setDiaCelular(i + 1)}
                       className={`relative flex min-w-0 flex-col items-center rounded-lg border py-2 transition ${diaCelular === i + 1
-                          ? "border-coliseu-red bg-coliseu-red text-white"
+                          ? "border-coliseu-text bg-coliseu-text text-coliseu-background"
                           : "border-coliseu-border bg-coliseu-surface text-coliseu-muted"
                         }`}
                     >
@@ -711,14 +629,14 @@ export default function AulaTab() {
 
                       {semana && (
                         <span className="mt-0.5 text-[10px] opacity-75">
-                          {diaMes(somarDias(semana, i))}
+                          {brCurta(somarDias(semana, i))}
                         </span>
                       )}
 
                       {diasAlterados.has(i + 1) && (
                         <span
                           className={`absolute right-1 top-1 size-1.5 rounded-full ${diaCelular === i + 1
-                              ? "bg-white"
+                              ? "bg-coliseu-surface"
                               : "bg-coliseu-red"
                             }`}
                         />
@@ -735,12 +653,12 @@ export default function AulaTab() {
 
                     {semana && (
                       <p className="mt-0.5 text-xs text-coliseu-muted">
-                        {diaMes(somarDias(semana, diaCelular - 1))}
+                        {brCurta(somarDias(semana, diaCelular - 1))}
                       </p>
                     )}
                   </div>
 
-                  <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-coliseu-muted">
+                  <span className="rounded-full bg-coliseu-raised px-2.5 py-1 text-xs font-medium text-coliseu-muted">
                     {
                       visiveis.filter(
                         (a) => a.dia_semana === diaCelular
@@ -781,10 +699,10 @@ export default function AulaTab() {
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-neutral-50 px-4 py-10 text-center">
+                  <div className="rounded-xl bg-coliseu-background px-4 py-10 text-center">
                     <CalendarDays
                       size={24}
-                      className="mx-auto text-neutral-300"
+                      className="mx-auto text-coliseu-muted"
                     />
 
                     <p className="mt-2 text-sm font-medium text-coliseu-muted">
@@ -798,8 +716,8 @@ export default function AulaTab() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[760px] table-fixed border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-coliseu-border bg-neutral-50">
-                      <th className="sticky left-0 z-10 w-20 bg-neutral-50 px-3 py-4 text-xs font-semibold uppercase tracking-wide text-coliseu-muted">
+                    <tr className="border-b border-coliseu-border bg-coliseu-background">
+                      <th className="sticky left-0 z-10 w-20 bg-coliseu-background px-3 py-4 text-xs font-semibold uppercase tracking-wide text-coliseu-muted">
                         Hora
                       </th>
 
@@ -811,8 +729,8 @@ export default function AulaTab() {
                           {dia}
 
                           {semana && (
-                            <span className="mt-1 block text-[10px] font-normal normal-case text-neutral-400">
-                              {diaMes(somarDias(semana, i))}
+                            <span className="mt-1 block text-[10px] font-normal normal-case text-coliseu-muted">
+                              {brCurta(somarDias(semana, i))}
                             </span>
                           )}
                         </th>
@@ -863,7 +781,7 @@ export default function AulaTab() {
         <div className="sticky bottom-3 z-20 rounded-xl border border-coliseu-red/20 bg-coliseu-surface p-4 shadow-xl shadow-neutral-900/10">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-coliseu-red-light text-coliseu-red">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-coliseu-red-light text-coliseu-red-bright">
                 <AlertCircle size={19} />
               </div>
 
@@ -882,24 +800,26 @@ export default function AulaTab() {
             </div>
 
             <div className="flex gap-2 sm:ml-auto">
-              <button
+              <Button
                 type="button"
                 disabled={salvando}
                 onClick={() => {
                   setAlteracoes({});
                   setErro("");
                 }}
-                className={`${BOTAO_SECUNDARIO} flex-1 sm:flex-none`}
+                variant="secondary"
+                className="flex-1 sm:flex-none"
               >
                 <Undo2 size={15} />
                 Descartar
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
                 disabled={salvando}
                 onClick={salvar}
-                className={`${BOTAO_PRIMARIO} flex-1 sm:flex-none`}
+                variant="primary"
+                className="flex-1 sm:flex-none"
               >
                 {salvando ? (
                   <>
@@ -912,7 +832,7 @@ export default function AulaTab() {
                     Salvar alterações
                   </>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

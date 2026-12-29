@@ -1,46 +1,25 @@
-
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Users,
-  UserRoundCheck,
-  UserRound,
-  Plus,
-  Pencil,
-  Trash2,
-  X,
   Check,
-  AlertCircle,
+  Pencil,
+  Plus,
   Save,
-  GraduationCap,
+  Trash2,
+  UserRound,
+  UserRoundCheck,
+  Users,
 } from "lucide-react";
 
 import { supabase } from "../lib/supabase";
-
-import PageHeader from "../components/ui/pageHeader";
-import StatCard from "../components/ui/statCard";
-import SectionCard from "../components/ui/sectionCard";
+import { CAMPO } from "../styles/classes";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
 import FormField from "../components/ui/formField";
-
-type Modalidade = {
-  id: string;
-  nome: string;
-  ativo: boolean;
-};
-
-type Professor = {
-  id: string;
-  nome: string;
-  apelido: string | null;
-  escala: string | null;
-  ativo: boolean;
-  modalidades: string[];
-};
-
-type Formulario = Omit<Professor, "id" | "escala" | "apelido"> & {
-  id: string | null;
-  apelido: string;
-  escala: string;
-};
+import LoadState from "../components/ui/loadState";
+import PageHeader from "../components/ui/pageHeader";
+import SectionCard from "../components/ui/sectionCard";
+import StatCard from "../components/ui/statCard";
+import type { Formulario, Modalidade, Professor } from "../types/professores";
 
 const NOVO: Formulario = {
   id: null,
@@ -50,18 +29,6 @@ const NOVO: Formulario = {
   ativo: true,
   modalidades: [],
 };
-
-const CAMPO =
-  "w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-coliseu-muted focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10";
-
-const BOTAO_PRIMARIO =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 text-sm font-medium text-coliseu-text transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PERIGO =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-3.5 text-sm font-medium text-red-600 transition hover:bg-coliseu-red-light disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function ProfessoresTab() {
   const [professores, setProfessores] = useState<Professor[]>([]);
@@ -212,16 +179,7 @@ export default function ProfessoresTab() {
     setErro("");
   }
 
-  if (carregando) {
-    return (
-      <div className="flex min-h-40 items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-coliseu-muted">
-          <span className="size-5 animate-spin rounded-full border-2 border-coliseu-border border-t-coliseu-red" />
-          Carregando professores...
-        </div>
-      </div>
-    );
-  }
+  if (carregando) return <LoadState message="Carregando professores..." />;
 
   return (
     <section className="w-full min-w-0 space-y-6">
@@ -229,17 +187,16 @@ export default function ProfessoresTab() {
       <PageHeader
         title="Professores"
         description="Gerencie os professores e suas modalidades."
-        icon={<GraduationCap size={22} />}
         action={
-          <button
+          <Button
             type="button"
             disabled={ocupado}
             onClick={() => abrir(NOVO)}
-            className={BOTAO_PRIMARIO}
+            variant="primary"
           >
             <Plus size={18} />
             Novo professor
-          </button>
+          </Button>
         }
       />
 
@@ -261,45 +218,9 @@ export default function ProfessoresTab() {
       </div>
 
       {/* Feedback */}
-      {erro && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-lg border border-red-200 bg-coliseu-red-light px-4 py-3 text-sm text-red-700"
-        >
-          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+      <Alert message={erro} onClose={() => setErro("")} />
 
-          <p className="min-w-0 flex-1">{erro}</p>
-
-          <button
-            type="button"
-            onClick={() => setErro("")}
-            aria-label="Fechar mensagem de erro"
-            className="shrink-0 text-red-600 transition hover:text-red-800"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      )}
-
-      {aviso && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
-        >
-          <Check size={18} className="mt-0.5 shrink-0" />
-
-          <p className="flex-1">{aviso}</p>
-
-          <button
-            type="button"
-            onClick={() => setAviso("")}
-            aria-label="Fechar mensagem de sucesso"
-            className="shrink-0 transition hover:text-green-900"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      )}
+      <Alert type="success" message={aviso} onClose={() => setAviso("")} />
 
       {/* Formulário */}
       {form && (
@@ -312,7 +233,7 @@ export default function ProfessoresTab() {
             title={form.id ? "Editar professor" : "Novo professor"}
             description="Preencha os dados e selecione as modalidades."
             action={
-              <span className="rounded-lg bg-coliseu-red-light px-3 py-1.5 text-xs font-semibold text-coliseu-red">
+              <span className="rounded-lg bg-coliseu-red-light px-3 py-1.5 text-xs font-semibold text-coliseu-red-bright">
                 {form.id ? "Edição" : "Cadastro"}
               </span>
             }
@@ -380,7 +301,7 @@ export default function ProfessoresTab() {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <legend className="text-sm font-semibold text-coliseu-text">
                     Modalidades
-                    <span className="ml-1 text-coliseu-red">*</span>
+                    <span className="ml-1 text-coliseu-red-bright">*</span>
                   </legend>
 
                   <span className="text-xs text-coliseu-muted">
@@ -404,8 +325,8 @@ export default function ProfessoresTab() {
                           aria-pressed={marcada}
                           onClick={() => alternar(m.id)}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-medium transition ${marcada
-                            ? "border-coliseu-red bg-coliseu-red-light text-coliseu-red"
-                            : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red"
+                            ? "border-coliseu-red bg-coliseu-red-light text-coliseu-red-bright"
+                            : "border-coliseu-border bg-coliseu-surface text-coliseu-muted hover:border-coliseu-red hover:text-coliseu-red-bright"
                             }`}
                         >
                           {marcada && <Check size={15} />}
@@ -450,23 +371,23 @@ export default function ProfessoresTab() {
 
             {/* Ações do formulário */}
             <div className="flex flex-col-reverse gap-2 border-t border-coliseu-border bg-coliseu-background px-4 py-4 sm:flex-row sm:justify-end sm:px-5">
-              <button
+              <Button
                 type="button"
                 disabled={ocupado}
-                className={BOTAO_SECUNDARIO}
+                variant="secondary"
                 onClick={fecharFormulario}
               >
                 Cancelar
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="submit"
                 disabled={ocupado}
-                className={BOTAO_PRIMARIO}
+                variant="primary"
               >
                 <Save size={17} />
                 {ocupado ? "Salvando..." : "Salvar professor"}
-              </button>
+              </Button>
             </div>
           </SectionCard>
         </form>
@@ -478,7 +399,7 @@ export default function ProfessoresTab() {
         description="Professores cadastrados no sistema."
         action={
           <span className="text-xs font-medium text-coliseu-muted">
-            {professores.length} registro(s)
+            {professores.length} {professores.length === 1 ? "registro" : "registros"}
           </span>
         }
       >
@@ -496,15 +417,16 @@ export default function ProfessoresTab() {
               Cadastre o primeiro professor para começar a organizar sua equipe.
             </p>
 
-            <button
+            <Button
               type="button"
               disabled={ocupado}
               onClick={() => abrir(NOVO)}
-              className={`${BOTAO_PRIMARIO} mt-4`}
+              variant="primary"
+              className="mt-4"
             >
               <Plus size={17} />
               Novo professor
-            </button>
+            </Button>
           </div>
         ) : (
           <ul className="divide-y divide-coliseu-border">
@@ -517,7 +439,7 @@ export default function ProfessoresTab() {
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div
                     className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${p.ativo
-                      ? "bg-coliseu-red-light text-coliseu-red"
+                      ? "bg-coliseu-red-light text-coliseu-red-bright"
                       : "bg-coliseu-background text-coliseu-muted"
                       }`}
                   >
@@ -538,7 +460,7 @@ export default function ProfessoresTab() {
 
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${p.ativo
-                          ? "bg-green-50 text-green-700"
+                          ? "bg-coliseu-ok-light text-coliseu-ok"
                           : "bg-coliseu-background text-coliseu-muted"
                           }`}
                       >
@@ -575,7 +497,7 @@ export default function ProfessoresTab() {
 
                 {/* Ações */}
                 <div className="flex shrink-0 items-center gap-2 border-t border-coliseu-border pt-3 sm:border-0 sm:pt-0">
-                  <button
+                  <Button
                     type="button"
                     disabled={ocupado}
                     onClick={() =>
@@ -585,21 +507,21 @@ export default function ProfessoresTab() {
                         escala: p.escala ?? "",
                       })
                     }
-                    className={BOTAO_SECUNDARIO}
+                    variant="secondary"
                   >
                     <Pencil size={15} />
                     Editar
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
                     disabled={ocupado}
                     onClick={() => excluir(p)}
-                    className={BOTAO_PERIGO}
+                    variant="danger"
                   >
                     <Trash2 size={15} />
                     Excluir
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
