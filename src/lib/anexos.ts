@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import type { Anexo } from "../types/anexos";
 
 // ---------------------------------------------------------------------
 // Limites (o bucket no Supabase também barra: 10 MB, só imagens)
@@ -8,15 +9,6 @@ export const MAX_POR_ITEM = 5;
 const LADO_MAXIMO = 1280; // px, no lado maior
 const ALVO_BYTES = 300 * 1024; // a foto comprimida tenta ficar abaixo disso
 const TIPOS_ACEITOS = ["image/webp", "image/jpeg", "image/png"];
-
-export type Anexo = {
-  id: string;
-  caminho: string;
-  nome: string;
-  tipo: string;
-  tamanho: number;
-  criado_em: string;
-};
 
 export function tamanhoLegivel(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

@@ -1,13 +1,4 @@
-
-import type { ReactNode } from "react"
-
-type SectionCardProps = {
-  title?: string
-  description?: string
-  action?: ReactNode
-  children: ReactNode
-  className?: string
-}
+import type { SectionCardProps } from "../../types/ui"
 
 export default function SectionCard({
   title,
@@ -18,13 +9,13 @@ export default function SectionCard({
 }: SectionCardProps) {
   return (
     <section
-      className={`rounded-xl border border-coliseu-border bg-coliseu-surface p-4 sm:p-5 ${className}`}
+      className={`rounded-xl bg-coliseu-surface p-4 sm:p-5 ${className}`}
     >
       {(title || description || action) && (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-base font-semibold text-coliseu-text">
+              <h2 className="text-base font-bold text-coliseu-text">
                 {title}
               </h2>
             )}

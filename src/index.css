@@ -1,42 +1,70 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
 
 /* ========================================
    BRANDING — COLISEU
 ======================================== */
 
-@theme {
-  /* Cores principais */
-  --color-coliseu-red: #DC2626;
-  --color-coliseu-red-dark: #B91C1C;
-  --color-coliseu-red-light: #FEF2F2;
+@theme static {
+  /* Marca. "red" preenche; "red-bright" é o vermelho legível para textos. */
+  --color-coliseu-red: #d32035;
+  --color-coliseu-red-dark: #ab1829;
+  --color-coliseu-red-light: #34161b;
+  --color-coliseu-red-bright: #ff7381;
 
   /* Textos */
-  --color-coliseu-text: #171717;
-  --color-coliseu-muted: #737373;
+  --color-coliseu-text: #f5f2f3;
+  --color-coliseu-muted: #a99fa3;
 
-  /* Superfícies */
-  --color-coliseu-background: #F5F5F5;
-  --color-coliseu-surface: #FFFFFF;
-  --color-coliseu-border: #E5E5E5;
+  /* Superfícies, da mais funda para a mais alta */
+  --color-coliseu-deep: #0a0809;
+  --color-coliseu-background: #110f10;
+  --color-coliseu-surface: #1b181a;
+  --color-coliseu-raised: #2a2528;
+  --color-coliseu-border: #342e31;
+  --color-coliseu-steel: #766c70;
 
-  /* Tema escuro — navegação */
-  --color-coliseu-dark: #27272A;
-  --color-coliseu-dark-surface: #18181B;
-  --color-coliseu-dark-muted: #A1A1AA;
+  /* Situações: sempre acompanhadas de texto */
+  --color-coliseu-ok: #58cf96;
+  --color-coliseu-ok-light: #12291f;
+  --color-coliseu-warn: #f0b94a;
+  --color-coliseu-warn-light: #2e2411;
+  --color-coliseu-info: #86b8ff;
+  --color-coliseu-info-light: #15243a;
 
   /* Tipografia */
-  --font-family-sans: "Inter", sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
 
-  /* Bordas */
-  --radius-coliseu: 0.75rem;
+  /* Animações */
+  --ease-coliseu: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ========================================
    ESTILOS GLOBAIS
 ======================================== */
 
+:root {
+  color-scheme: dark;
+  accent-color: var(--color-coliseu-red);
+}
+
+body {
+  background: var(--color-coliseu-background);
+  color: var(--color-coliseu-text);
+}
+
+::selection {
+  background: var(--color-coliseu-red);
+  color: #fff;
+}
+
 button {
   cursor: pointer;
+}
+
+:where(button, a, summary):focus-visible {
+  outline: 2px solid var(--color-coliseu-red-bright);
+  outline-offset: 2px;
 }
 
 @media (max-width: 767px) {
@@ -52,31 +80,89 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 
+/* Letra condensada e pesada, como a do logo: títulos e números grandes. */
+@utility letreiro {
+  font-stretch: 68%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ========================================
+   ANIMAÇÕES
+   Só ao entrar na tela ou responder a um clique; nada fica se mexendo.
+======================================== */
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes crescer-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes crescer-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --i define a ordem de entrada entre blocos vizinhos */
+@utility surgir {
+  animation: surgir 0.45s var(--ease-coliseu) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+@utility crescer-x {
+  transform-origin: left;
+  animation: crescer-x 0.8s var(--ease-coliseu) 0.15s backwards;
+}
+
+@utility crescer-y {
+  animation: crescer-y 0.6s var(--ease-coliseu) backwards;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+dialog[open] {
+  animation: surgir 0.25s var(--ease-coliseu);
+}
+
+dialog[open]::backdrop {
+  animation: aparecer 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  /* O indicador de carregando precisa continuar girando */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+  }
+}
+
 /* ========================================
    SCROLLBAR
 ======================================== */
 
-.scrollbar-coliseu {
+* {
   scrollbar-width: thin;
-  scrollbar-color: #52525b #27272a;
-}
-
-.scrollbar-coliseu::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.scrollbar-coliseu::-webkit-scrollbar-track {
-  background: #27272a;
-  border-radius: 10px;
-}
-
-.scrollbar-coliseu::-webkit-scrollbar-thumb {
-  background: #52525b;
-  border-radius: 10px;
-  transition: background 0.2s ease;
-}
-
-.scrollbar-coliseu::-webkit-scrollbar-thumb:hover {
-  background: #dc2626;
+  scrollbar-color: var(--color-coliseu-steel) transparent;
 }

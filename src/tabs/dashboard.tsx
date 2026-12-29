@@ -1,22 +1,22 @@
-import { usePapel } from "../utils/roles";
-import PainelGestao from "../components/painelGestao";
 import DashboardAdmin from "../components/dashboardAdmin";
-import "../styles/dashboard.css";
+import PainelGestao from "../components/painelGestao";
+import LoadState from "../components/ui/loadState";
+import PageHeader from "../components/ui/pageHeader";
+import type { DashboardProps } from "../types/dashboard";
+import { hojePorExtenso } from "../utils/date";
+import { usePapel } from "../utils/roles";
 
-export default function Dashboard() {
+export default function Dashboard({ irPara }: DashboardProps) {
   const papel = usePapel();
 
-  if (!papel) {
-    return (
-      <div className="dashboard-theme">
-        <p className="text-sm text-neutral-500">Carregando dashboard...</p>
-      </div>
-    );
-  }
+  if (!papel) return <LoadState message="Carregando dashboard..." />;
+
+  if (papel === "admin") return <DashboardAdmin irPara={irPara} />;
 
   return (
-    <div className="dashboard-theme w-full min-w-0">
-      {papel === "admin" ? <DashboardAdmin /> : <PainelGestao financeiro={false} />}
-    </div>
+    <>
+      <PageHeader title="Hoje na academia" description={hojePorExtenso()} />
+      <PainelGestao financeiro={false} irPara={irPara} />
+    </>
   );
 }

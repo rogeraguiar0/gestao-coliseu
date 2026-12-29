@@ -1,144 +1,45 @@
-
+import { useEffect, useState, type FormEvent } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+  Check,
+  ChevronRight,
+  DollarSign,
+  Plus,
+  ReceiptText,
+  Search,
+  TriangleAlert,
+  Undo2,
+  X,
+} from "lucide-react";
+
 import { supabase } from "../lib/supabase";
-
-type Plano = {
-  nome: string;
-  duracao_meses: number;
-  valor_credito: number;
-  valor_a_vista: number;
-  parceiro?: string | null;
-  nivel?: string | null;
-};
-
-type Periodo = {
-  inicio: string;
-  fim: string;
-  plano: string;
-  meses: number;
-  total: number;
-  pago: number;
-  falta: number;
-  atrasado: number;
-};
-
-type Aluno = {
-  id: string;
-  nome: string;
-  data_nascimento: string;
-  cpf_mascarado: string;
-  telefone: string | null;
-  responsavel_nome: string | null;
-  forma_pagamento: string;
-  inadimplente: boolean;
-  vigente: boolean;
-  atrasado: number;
-  coberto_ate: string | null;
-  modalidades: string[];
-  plano: Plano | null;
-  periodos: Periodo[];
-  ultimos: {
-    id: string;
-    data_pagamento: string;
-    periodo_inicio: string;
-    periodo_fim: string;
-    valor: number;
-    estornado: boolean;
-  }[];
-};
-
-type Lancamento = {
-  id: string;
-  aluno: string;
-  plano: string;
-  data_pagamento: string;
-  periodo_inicio: string;
-  periodo_fim: string;
-  valor: number;
-  forma: string;
-  parcelas: number;
-  observacao: string | null;
-  estornado: boolean;
-  estorno_motivo: string | null;
-  modalidades: { nome: string; valor: number }[];
-  total_periodo: number;
-  falta_periodo: number | null;
-};
-
-type Painel = {
-  resumo: {
-    recebido_mes: number;
-    lancamentos_mes: number;
-    a_receber: number;
-  };
-  total: number;
-  por_pagina: number;
-  alunos: Aluno[];
-  lancamentos: Lancamento[];
-};
-
-type Formulario = {
-  data: string;
-  periodo: string;
-  inicio: string;
-  aVista: boolean;
-  ajuste: string | null;
-  valor: string | null;
-  forma: string;
-  parcelas: number;
-  observacao: string;
-};
-
-type Janela =
-  | { tipo: "receber"; aluno: Aluno; form: Formulario }
-  | { tipo: "lancamento"; item: Lancamento; motivo: string | null };
+import { CAMPO_ROTULADO } from "../styles/classes";
+import { PAGAMENTOS } from "../utils/constants";
+import { br, hoje, paraISO, somarDias } from "../utils/date";
+import { formatarContato, plural, reais, totalDePaginas } from "../utils/format";
+import Alert from "../components/ui/alert";
+import Button from "../components/ui/button";
+import FormSection from "../components/ui/formSection";
+import LoadState from "../components/ui/loadState";
+import Modal from "../components/ui/modal";
+import PageHeader from "../components/ui/pageHeader";
+import Pagination from "../components/ui/pagination";
+import SearchInput from "../components/ui/searchInput";
+import StatCard from "../components/ui/statCard";
+import type {
+  Aluno,
+  DadoProps,
+  EstadoVazioProps,
+  Formulario,
+  Janela,
+  Lancamento,
+  Painel,
+} from "../types/pagamentos";
 
 const VISOES = [
   ["a_receber", "A receber"],
   ["todos", "Todos os alunos"],
   ["lancamentos", "Lançamentos"],
 ];
-
-const PAGAMENTOS: Record<string, string> = {
-  pix: "Pix",
-  dinheiro: "Dinheiro",
-  debito: "Débito",
-  credito: "Crédito",
-};
-
-const CAMPO =
-  "mt-1.5 w-full rounded-lg border border-coliseu-border bg-coliseu-surface px-3 py-2.5 text-sm text-coliseu-text outline-none transition placeholder:text-coliseu-muted focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10 disabled:cursor-not-allowed disabled:bg-coliseu-background";
-
-const BOTAO_SECUNDARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-coliseu-border bg-coliseu-surface px-4 py-2.5 text-sm font-semibold text-coliseu-text transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-50";
-
-const BOTAO_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 rounded-lg bg-coliseu-red px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-coliseu-red-dark disabled:cursor-not-allowed disabled:opacity-50";
-
-const reais = (v: number) =>
-  v.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-
-const br = (data: string) => data.split("-").reverse().join("/");
-const dois = (n: number) => String(n).padStart(2, "0");
-
-const iso = (d: Date) =>
-  `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
-
-const hoje = () => iso(new Date());
-
-function diaSeguinte(data: string) {
-  const [a, m, d] = data.split("-").map(Number);
-  return iso(new Date(a, m - 1, d + 1));
-}
 
 // Mesma conta do banco: início + N meses - 1 dia
 function fimDoPeriodo(inicio: string, meses: number) {
@@ -147,7 +48,7 @@ function fimDoPeriodo(inicio: string, meses: number) {
   const [a, m, d] = inicio.split("-").map(Number);
   const ultimoDia = new Date(a, m - 1 + meses + 1, 0).getDate();
 
-  return iso(
+  return paraISO(
     new Date(a, m - 1 + meses, Math.min(d, ultimoDia) - 1)
   );
 }
@@ -199,138 +100,10 @@ function calcular(aluno: Aluno, form: Formulario) {
   };
 }
 
-const formatarTelefone = (t: string) =>
-  t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
-
-function Icone({
-  nome,
-  className = "size-5",
-}: {
-  nome:
-  | "money"
-  | "receipt"
-  | "alert"
-  | "check"
-  | "search"
-  | "plus"
-  | "close"
-  | "arrow"
-  | "empty"
-  | "undo";
-  className?: string;
-}) {
-  const paths: Record<string, ReactNode> = {
-    money: (
-      <>
-        <path d="M12 2v20m5-15H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-      </>
-    ),
-    receipt: (
-      <>
-        <path d="M4 3h16v18l-4-2-4 2-4-2-4 2V3Z" />
-        <path d="M8 8h8M8 12h8M8 16h4" />
-      </>
-    ),
-    alert: (
-      <>
-        <path d="M12 3 2.8 19h18.4L12 3Z" />
-        <path d="M12 9v4m0 3h.01" />
-      </>
-    ),
-    check: <path d="m5 12 4 4L19 6" />,
-    search: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m16 16 4 4" />
-      </>
-    ),
-    plus: <path d="M12 5v14m-7-7h14" />,
-    close: <path d="M6 6l12 12M18 6 6 18" />,
-    arrow: <path d="m9 18 6-6-6-6" />,
-    empty: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="m16 16 4 4" />
-      </>
-    ),
-    undo: (
-      <>
-        <path d="M9 14 4 9l5-5" />
-        <path d="M4 9h10a6 6 0 0 1 0 12h-2" />
-      </>
-    ),
-  };
-
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      {paths[nome]}
-    </svg>
-  );
-}
-
-function Modal(props: {
-  titulo: string;
-  fecharNoFundo: boolean;
-  aoFechar: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialogo = ref.current;
-
-    if (dialogo && !dialogo.open) dialogo.showModal();
-
-    return () => dialogo?.close();
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-label={props.titulo}
-      className="m-auto w-[min(680px,calc(100%-1.5rem))] overflow-hidden rounded-2xl border border-coliseu-border bg-coliseu-surface p-0 text-coliseu-text shadow-2xl backdrop:bg-black/50"
-      onCancel={(e) => {
-        e.preventDefault();
-        props.aoFechar();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          props.aoFechar();
-        }
-      }}
-      onClick={(e) => {
-        if (
-          e.target === ref.current &&
-          props.fecharNoFundo
-        ) {
-          props.aoFechar();
-        }
-      }}
-    >
-      <div className="max-h-[88vh] overflow-y-auto p-4 sm:p-6">
-        {props.children}
-      </div>
-    </dialog>
-  );
-}
-
 function Dado({
   rotulo,
   children,
-}: {
-  rotulo: string;
-  children: ReactNode;
-}) {
+}: DadoProps) {
   return (
     <div className="min-w-0 rounded-lg border border-coliseu-border bg-coliseu-background/60 p-3">
       <dt className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-coliseu-muted">
@@ -343,108 +116,14 @@ function Dado({
   );
 }
 
-function Secao({
-  titulo,
-  descricao,
-  children,
-}: {
-  titulo: string;
-  descricao?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="space-y-3">
-      <div>
-        <h4 className="text-sm font-semibold text-coliseu-text">
-          {titulo}
-        </h4>
-
-        {descricao && (
-          <p className="mt-0.5 text-xs text-coliseu-muted">
-            {descricao}
-          </p>
-        )}
-      </div>
-
-      {children}
-    </section>
-  );
-}
-
-function Indicador({
-  titulo,
-  valor,
-  descricao,
-  tipo = "neutro",
-}: {
-  titulo: string;
-  valor: string | number;
-  descricao: string;
-  tipo?: "neutro" | "positivo" | "alerta";
-}) {
-  const estilos = {
-    neutro: {
-      borda: "border-t-coliseu-border",
-      icone: "bg-coliseu-background text-coliseu-muted",
-    },
-    positivo: {
-      borda: "border-t-emerald-500",
-      icone: "bg-emerald-50 text-emerald-700",
-    },
-    alerta: {
-      borda: "border-t-coliseu-red",
-      icone: "bg-coliseu-red-light text-coliseu-red",
-    },
-  };
-
-  const estilo = estilos[tipo];
-
-  return (
-    <div
-      className={`min-w-0 rounded-xl border border-coliseu-border border-t-[3px] ${estilo.borda} bg-coliseu-surface p-4 sm:p-5`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-coliseu-muted">
-            {titulo}
-          </p>
-
-          <p className="mt-2 break-words text-2xl font-bold tracking-tight text-coliseu-text sm:text-3xl">
-            {valor}
-          </p>
-
-          <p className="mt-1 text-xs text-coliseu-muted">
-            {descricao}
-          </p>
-        </div>
-
-        <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${estilo.icone}`}
-        >
-          {tipo === "positivo" ? (
-            <Icone nome="check" />
-          ) : tipo === "alerta" ? (
-            <Icone nome="alert" />
-          ) : (
-            <Icone nome="money" />
-          )}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function EstadoVazio({
   titulo,
   descricao,
-}: {
-  titulo: string;
-  descricao: string;
-}) {
+}: EstadoVazioProps) {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
       <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-coliseu-background text-coliseu-muted">
-        <Icone nome="empty" className="size-6" />
+        <Search className="size-6" />
       </span>
 
       <p className="text-sm font-semibold text-coliseu-text">
@@ -555,7 +234,7 @@ export default function PagamentosTab() {
         data: hoje(),
         periodo: aluno.periodos[0]?.inicio ?? "novo",
         inicio: aluno.coberto_ate
-          ? diaSeguinte(aluno.coberto_ate)
+          ? somarDias(aluno.coberto_ate, 1)
           : hoje(),
         aVista: false,
         ajuste: null,
@@ -681,14 +360,7 @@ export default function PagamentosTab() {
     );
   }
 
-  const alertaErro = erro ? (
-    <p
-      role="alert"
-      className="my-3 rounded-lg border border-red-200 bg-coliseu-red-light px-3 py-2.5 text-sm text-coliseu-red-dark"
-    >
-      {erro}
-    </p>
-  ) : null;
+  const alertaErro = <Alert message={erro} />;
 
   function formularioDePagamento(
     aluno: Aluno,
@@ -712,7 +384,7 @@ export default function PagamentosTab() {
       <>
         <header className="mb-6 flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <span className="mb-2 inline-flex rounded-md bg-coliseu-red-light px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-coliseu-red">
+            <span className="mb-2 inline-flex rounded-md bg-coliseu-red-light px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-coliseu-red-bright">
               Novo recebimento
             </span>
 
@@ -730,15 +402,15 @@ export default function PagamentosTab() {
             aria-label="Fechar"
             disabled={ocupado}
             onClick={fechar}
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-background hover:text-coliseu-text disabled:opacity-50"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-raised hover:text-coliseu-text disabled:opacity-50"
           >
-            <Icone nome="close" />
+            <X className="size-5" />
           </button>
         </header>
 
-        <Secao
-          titulo="Dados do aluno"
-          descricao="Informações cadastrais e situação atual."
+        <FormSection
+          title="Dados do aluno"
+          description="Informações cadastrais e situação atual."
         >
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Dado rotulo="Plano atual">
@@ -755,7 +427,7 @@ export default function PagamentosTab() {
 
             <Dado rotulo="Telefone">
               {aluno.telefone
-                ? formatarTelefone(aluno.telefone)
+                ? formatarContato(aluno.telefone)
                 : "-"}
             </Dado>
 
@@ -775,8 +447,8 @@ export default function PagamentosTab() {
               <span
                 className={
                   aluno.inadimplente
-                    ? "font-semibold text-coliseu-red"
-                    : "text-emerald-700"
+                    ? "font-semibold text-coliseu-red-bright"
+                    : "text-coliseu-ok"
                 }
               >
                 {aluno.inadimplente
@@ -789,7 +461,7 @@ export default function PagamentosTab() {
               {aluno.modalidades.join(" · ") || "-"}
             </Dado>
           </dl>
-        </Secao>
+        </FormSection>
 
         {aluno.ultimos.length > 0 && (
           <div className="mt-5 rounded-xl border border-coliseu-border p-3">
@@ -829,7 +501,7 @@ export default function PagamentosTab() {
         )}
 
         {!c ? (
-          <div className="mt-5 rounded-xl border border-red-200 bg-coliseu-red-light p-4 text-sm text-coliseu-red-dark">
+          <div className="mt-5 rounded-xl border border-coliseu-red/40 bg-coliseu-red-light p-4 text-sm text-coliseu-red-bright">
             Defina o plano deste aluno na aba Alunos para registrar o pagamento.
           </div>
         ) : (
@@ -837,16 +509,16 @@ export default function PagamentosTab() {
             onSubmit={registrar}
             className="mt-6 space-y-6 border-t border-coliseu-border pt-5"
           >
-            <Secao
-              titulo="Período de referência"
-              descricao="Selecione um período em aberto ou inicie um novo."
+            <FormSection
+              title="Período de referência"
+              description="Selecione um período em aberto ou inicie um novo."
             >
               {aluno.periodos.length > 0 && (
                 <label className="block text-xs font-semibold text-coliseu-muted">
                   Período
                   <select
                     value={form.periodo}
-                    className={CAMPO}
+                    className={CAMPO_ROTULADO}
                     onChange={(e) =>
                       mudar({
                         periodo: e.target.value,
@@ -879,7 +551,7 @@ export default function PagamentosTab() {
                       type="date"
                       required
                       value={form.inicio}
-                      className={CAMPO}
+                      className={CAMPO_ROTULADO}
                       onChange={(e) =>
                         mudar({ inicio: e.target.value })
                       }
@@ -891,7 +563,7 @@ export default function PagamentosTab() {
                     <input
                       readOnly
                       tabIndex={-1}
-                      className={`${CAMPO} bg-coliseu-background text-coliseu-muted`}
+                      className={`${CAMPO_ROTULADO} bg-coliseu-background! text-coliseu-muted!`}
                       value={
                         form.inicio
                           ? br(fimDoPeriodo(form.inicio, c.meses))
@@ -901,12 +573,12 @@ export default function PagamentosTab() {
                   </label>
                 </div>
               )}
-            </Secao>
+            </FormSection>
 
             {!c.aberto && (
-              <Secao
-                titulo="Condições comerciais"
-                descricao="Defina se haverá desconto ou ajuste no valor original."
+              <FormSection
+                title="Condições comerciais"
+                description="Defina se haverá desconto ou ajuste no valor original."
               >
                 <div className="space-y-3 rounded-xl border border-coliseu-border p-3">
                   {temDesconto && form.forma !== "credito" && (
@@ -965,12 +637,12 @@ export default function PagamentosTab() {
                     </label>
                   </div>
                 </div>
-              </Secao>
+              </FormSection>
             )}
 
-            <Secao
-              titulo="Resumo financeiro"
-              descricao="Valores calculados para o período selecionado."
+            <FormSection
+              title="Resumo financeiro"
+              description="Valores calculados para o período selecionado."
             >
               <div className="rounded-xl border border-coliseu-border bg-coliseu-background/50 p-3 sm:p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -979,7 +651,7 @@ export default function PagamentosTab() {
                     <input
                       readOnly
                       tabIndex={-1}
-                      className={`${CAMPO} bg-coliseu-surface font-semibold`}
+                      className={`${CAMPO_ROTULADO} font-semibold!`}
                       value={reais(c.mensal)}
                     />
                   </label>
@@ -994,7 +666,7 @@ export default function PagamentosTab() {
                         min="0.01"
                         step="0.01"
                         value={form.ajuste}
-                        className={CAMPO}
+                        className={CAMPO_ROTULADO}
                         onChange={(e) =>
                           mudar({
                             ajuste: e.target.value,
@@ -1006,7 +678,7 @@ export default function PagamentosTab() {
                       <input
                         readOnly
                         tabIndex={-1}
-                        className={`${CAMPO} bg-coliseu-surface font-semibold`}
+                        className={`${CAMPO_ROTULADO} font-semibold!`}
                         value={reais(c.total)}
                       />
                     )}
@@ -1017,7 +689,7 @@ export default function PagamentosTab() {
                     <input
                       readOnly
                       tabIndex={-1}
-                      className={`${CAMPO} bg-coliseu-surface font-bold text-coliseu-red`}
+                      className={`${CAMPO_ROTULADO} font-bold! text-coliseu-red-bright!`}
                       value={reais(c.falta)}
                     />
                   </label>
@@ -1035,18 +707,18 @@ export default function PagamentosTab() {
                   {c.aberto && c.aberto.atrasado > 0 && (
                     <>
                       <span>·</span>
-                      <span className="font-semibold text-coliseu-red">
+                      <span className="font-semibold text-coliseu-red-bright">
                         Em atraso: {reais(c.aberto.atrasado)}
                       </span>
                     </>
                   )}
                 </div>
               </div>
-            </Secao>
+            </FormSection>
 
-            <Secao
-              titulo="Dados do recebimento"
-              descricao="Informe o valor que está sendo recebido agora."
+            <FormSection
+              title="Dados do recebimento"
+              description="Informe o valor que está sendo recebido agora."
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-xs font-semibold text-coliseu-muted">
@@ -1056,7 +728,7 @@ export default function PagamentosTab() {
                     required
                     min="0.01"
                     step="0.01"
-                    className={CAMPO}
+                    className={CAMPO_ROTULADO}
                     readOnly={form.aVista}
                     value={form.valor ?? c.sugerido.toFixed(2)}
                     onChange={(e) =>
@@ -1069,7 +741,7 @@ export default function PagamentosTab() {
                   Forma de pagamento
                   <select
                     value={form.forma}
-                    className={CAMPO}
+                    className={CAMPO_ROTULADO}
                     onChange={(e) =>
                       mudar(
                         e.target.value === "credito" && form.aVista
@@ -1100,7 +772,7 @@ export default function PagamentosTab() {
                     required
                     max={hoje()}
                     value={form.data}
-                    className={CAMPO}
+                    className={CAMPO_ROTULADO}
                     onChange={(e) =>
                       mudar({ data: e.target.value })
                     }
@@ -1113,7 +785,7 @@ export default function PagamentosTab() {
                       Parcelas no cartão
                       <select
                         value={form.parcelas}
-                        className={CAMPO}
+                        className={CAMPO_ROTULADO}
                         onChange={(e) =>
                           mudar({
                             parcelas: Number(e.target.value),
@@ -1147,11 +819,11 @@ export default function PagamentosTab() {
                   )}
                 </p>
               </div>
-            </Secao>
+            </FormSection>
 
-            <Secao
-              titulo="Observações"
-              descricao="Registre informações relevantes sobre este recebimento."
+            <FormSection
+              title="Observações"
+              description="Registre informações relevantes sobre este recebimento."
             >
               <label className="block text-xs font-semibold text-coliseu-muted">
                 Observação{" "}
@@ -1164,30 +836,30 @@ export default function PagamentosTab() {
                   }
                   maxLength={500}
                   value={form.observacao}
-                  className={CAMPO}
+                  className={CAMPO_ROTULADO}
                   placeholder="Descreva algum detalhe, se necessário..."
                   onChange={(e) =>
                     mudar({ observacao: e.target.value })
                   }
                 />
               </label>
-            </Secao>
+            </FormSection>
 
             {alertaErro}
 
             <div className="flex flex-col-reverse gap-2 border-t border-coliseu-border pt-4 sm:flex-row sm:justify-end">
-              <button
+              <Button
                 type="button"
                 disabled={ocupado}
-                className={BOTAO_SECUNDARIO}
+                variant="secondary"
                 onClick={fechar}
               >
                 Cancelar
-              </button>
+              </Button>
 
-              <button
+              <Button
                 disabled={ocupado}
-                className={BOTAO_PRIMARIO}
+                variant="primary"
               >
                 {ocupado ? (
                   <>
@@ -1197,7 +869,7 @@ export default function PagamentosTab() {
                 ) : (
                   "Confirmar pagamento"
                 )}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -1219,7 +891,7 @@ export default function PagamentosTab() {
               </span>
 
               {item.estornado && (
-                <span className="rounded-md bg-coliseu-red-light px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-coliseu-red">
+                <span className="rounded-md bg-coliseu-red-light px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-coliseu-red-bright">
                   Estornado
                 </span>
               )}
@@ -1239,22 +911,22 @@ export default function PagamentosTab() {
             aria-label="Fechar"
             disabled={ocupado}
             onClick={fechar}
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-background hover:text-coliseu-text disabled:opacity-50"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-coliseu-muted transition hover:bg-coliseu-raised hover:text-coliseu-text disabled:opacity-50"
           >
-            <Icone nome="close" />
+            <X className="size-5" />
           </button>
         </header>
 
         <div
           className={`mb-6 rounded-xl border p-4 ${item.estornado
-              ? "border-red-200 bg-coliseu-red-light"
-              : "border-emerald-200 bg-emerald-50"
+              ? "border-coliseu-red/40 bg-coliseu-red-light"
+              : "border-coliseu-ok/30 bg-coliseu-ok-light"
             }`}
         >
           <p
             className={`text-xs font-medium ${item.estornado
-                ? "text-coliseu-red"
-                : "text-emerald-700"
+                ? "text-coliseu-red-bright"
+                : "text-coliseu-ok"
               }`}
           >
             Valor do pagamento
@@ -1262,7 +934,7 @@ export default function PagamentosTab() {
 
           <p
             className={`mt-1 text-3xl font-bold tracking-tight tabular-nums ${item.estornado
-                ? "text-coliseu-red line-through"
+                ? "text-coliseu-red-bright line-through"
                 : "text-coliseu-text"
               }`}
           >
@@ -1277,7 +949,7 @@ export default function PagamentosTab() {
           </p>
         </div>
 
-        <Secao titulo="Informações do pagamento">
+        <FormSection title="Informações do pagamento">
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Dado rotulo="Data">
               {br(item.data_pagamento)}
@@ -1312,10 +984,10 @@ export default function PagamentosTab() {
               </Dado>
             )}
           </dl>
-        </Secao>
+        </FormSection>
 
         <div className="mt-6">
-          <Secao titulo="Divisão por modalidade">
+          <FormSection title="Divisão por modalidade">
             <div className="overflow-hidden rounded-xl border border-coliseu-border">
               {item.modalidades.map((m, i) => (
                 <div
@@ -1335,26 +1007,26 @@ export default function PagamentosTab() {
                 </div>
               ))}
             </div>
-          </Secao>
+          </FormSection>
         </div>
 
         {item.observacao && (
           <div className="mt-6">
-            <Secao titulo="Observação">
+            <FormSection title="Observação">
               <p className="rounded-lg bg-coliseu-background p-3 text-sm leading-relaxed text-coliseu-text">
                 {item.observacao}
               </p>
-            </Secao>
+            </FormSection>
           </div>
         )}
 
         {item.estorno_motivo && (
-          <div className="mt-5 rounded-xl border border-red-200 bg-coliseu-red-light p-3">
-            <p className="text-xs font-bold uppercase tracking-wide text-coliseu-red">
+          <div className="mt-5 rounded-xl border border-coliseu-red/40 bg-coliseu-red-light p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-coliseu-red-bright">
               Motivo do estorno
             </p>
 
-            <p className="mt-1 text-sm text-coliseu-red-dark">
+            <p className="mt-1 text-sm text-coliseu-red-bright">
               {item.estorno_motivo}
             </p>
           </div>
@@ -1364,7 +1036,7 @@ export default function PagamentosTab() {
           <div className="mt-6 border-t border-coliseu-border pt-4">
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-coliseu-red transition hover:bg-coliseu-red-light"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-coliseu-red-bright transition hover:bg-coliseu-red-light"
               onClick={() =>
                 abrir({
                   tipo: "lancamento",
@@ -1373,7 +1045,7 @@ export default function PagamentosTab() {
                 })
               }
             >
-              <Icone nome="undo" className="size-4" />
+              <Undo2 className="size-4" />
               Estornar pagamento
             </button>
           </div>
@@ -1382,14 +1054,14 @@ export default function PagamentosTab() {
         {!item.estornado && motivo !== null && (
           <form
             onSubmit={estornar}
-            className="mt-5 space-y-3 rounded-xl border border-red-200 bg-coliseu-red-light/50 p-4"
+            className="mt-5 space-y-3 rounded-xl border border-coliseu-red/40 bg-coliseu-red-light/50 p-4"
           >
             <div>
-              <h4 className="text-sm font-semibold text-coliseu-red-dark">
+              <h4 className="text-sm font-semibold text-coliseu-red-bright">
                 Confirmar estorno
               </h4>
 
-              <p className="mt-1 text-xs text-coliseu-red">
+              <p className="mt-1 text-xs text-coliseu-red-bright">
                 Informe o motivo para registrar o estorno deste pagamento.
               </p>
             </div>
@@ -1401,7 +1073,7 @@ export default function PagamentosTab() {
                 required
                 maxLength={500}
                 value={motivo}
-                className={CAMPO}
+                className={CAMPO_ROTULADO}
                 placeholder="Descreva o motivo..."
                 onChange={(e) =>
                   setJanela({
@@ -1416,10 +1088,10 @@ export default function PagamentosTab() {
             {alertaErro}
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
+              <Button
                 type="button"
                 disabled={ocupado}
-                className={BOTAO_SECUNDARIO}
+                variant="secondary"
                 onClick={() =>
                   abrir({
                     tipo: "lancamento",
@@ -1429,16 +1101,16 @@ export default function PagamentosTab() {
                 }
               >
                 Voltar
-              </button>
+              </Button>
 
-              <button
+              <Button
                 disabled={ocupado}
-                className={BOTAO_PRIMARIO}
+                variant="primary"
               >
                 {ocupado
                   ? "Estornando..."
                   : "Confirmar estorno"}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -1448,91 +1120,58 @@ export default function PagamentosTab() {
 
   if (!dados) {
     return (
-      <div className="rounded-xl border border-coliseu-border bg-coliseu-surface p-6">
-        {alertaErro || (
-          <div className="flex items-center gap-3 text-sm text-coliseu-muted">
-            <span className="size-4 animate-spin rounded-full border-2 border-coliseu-border border-t-coliseu-red" />
-            Carregando pagamentos...
-          </div>
-        )}
-
-        {erro && (
-          <button
-            className="mt-3 text-sm font-semibold text-coliseu-red hover:underline"
-            onClick={() => {
-              setErro("");
-              setVersao((v) => v + 1);
-            }}
-          >
-            Tentar novamente
-          </button>
-        )}
-      </div>
+      <LoadState
+        message="Carregando pagamentos..."
+        error={erro}
+        onRetry={() => {
+          setErro("");
+          setVersao((v) => v + 1);
+        }}
+      />
     );
   }
 
   const { painel } = dados;
   const emLancamentos = dados.visao === "lancamentos";
 
-  const paginas = Math.max(
-    1,
-    Math.ceil(painel.total / painel.por_pagina)
-  );
+  const paginas = totalDePaginas(painel.total, painel.por_pagina);
 
   return (
     <section className="w-full min-w-0 space-y-6 text-coliseu-text">
       {/* Cabeçalho */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-coliseu-red-light text-coliseu-red">
-            <Icone nome="money" />
-          </div>
-
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-coliseu-text sm:text-2xl">
-              Pagamentos
-            </h1>
-
-            <p className="mt-1 text-sm text-coliseu-muted">
-              Acompanhe recebimentos, pendências e histórico financeiro.
-            </p>
-          </div>
-        </div>
-      </header>
+      <PageHeader
+        title="Pagamentos"
+        description="Acompanhe recebimentos, pendências e histórico financeiro."
+      />
 
       {/* Indicadores */}
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Indicador
-          titulo="Recebido no mês"
-          valor={reais(painel.resumo.recebido_mes)}
-          descricao="Total registrado neste mês"
-          tipo="positivo"
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard
+          label="Recebido no mês"
+          value={reais(painel.resumo.recebido_mes)}
+          description="Total registrado neste mês"
+          icon={<Check size={19} />}
+          tone="success"
         />
 
-        <Indicador
-          titulo="Lançamentos no mês"
-          valor={painel.resumo.lancamentos_mes}
-          descricao="Pagamentos registrados"
+        <StatCard
+          label="Lançamentos no mês"
+          value={painel.resumo.lancamentos_mes}
+          description="Pagamentos registrados"
+          icon={<DollarSign size={19} />}
         />
 
-        <Indicador
-          titulo="Com pagamento pendente"
-          valor={painel.resumo.a_receber}
-          descricao="Alunos com valores a receber"
-          tipo="alerta"
+        <StatCard
+          label="Com pagamento pendente"
+          value={painel.resumo.a_receber}
+          description="Alunos com valores a receber"
+          icon={<TriangleAlert size={19} />}
+          tone="highlight"
         />
-      </dl>
+      </div>
 
       {/* Feedback */}
-      {aviso && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-        >
-          <Icone nome="check" className="mt-0.5 size-5 shrink-0" />
-          <p>{aviso}</p>
-        </div>
-      )}
+      <Alert type="success" message={aviso} />
 
       {!janela && alertaErro}
 
@@ -1550,21 +1189,13 @@ export default function PagamentosTab() {
               </p>
             </div>
 
-            <div className="relative w-full lg:max-w-xs">
-              <Icone
-                nome="search"
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-coliseu-muted"
-              />
-
-              <input
-                type="search"
-                aria-label="Buscar aluno"
-                placeholder="Buscar aluno..."
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                className="w-full rounded-lg border border-coliseu-border bg-coliseu-surface py-2.5 pl-9 pr-3 text-sm text-coliseu-text outline-none transition placeholder:text-coliseu-muted focus:border-coliseu-red focus:ring-2 focus:ring-coliseu-red/10"
-              />
-            </div>
+            <SearchInput
+              label="Buscar aluno"
+              placeholder="Buscar aluno..."
+              value={busca}
+              onChange={setBusca}
+              className="lg:max-w-xs"
+            />
           </div>
 
           <div
@@ -1586,7 +1217,7 @@ export default function PagamentosTab() {
                   }))
                 }
                 className={`rounded-md px-3 py-2 text-xs font-semibold transition sm:text-sm ${consulta.visao === id
-                    ? "bg-coliseu-surface text-coliseu-red shadow-sm"
+                    ? "bg-coliseu-raised text-coliseu-red-bright"
                     : "text-coliseu-muted hover:text-coliseu-text"
                   }`}
               >
@@ -1618,19 +1249,13 @@ export default function PagamentosTab() {
                 const meses =
                   aberto?.meses ?? a.plano?.duracao_meses;
 
-                const pendente =
-                  !a.vigente || a.atrasado > 0;
-
                 return (
                   <li
                     key={a.id}
-                    className="flex flex-col gap-3 px-4 py-4 transition hover:bg-coliseu-background/40 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+                    className="flex flex-col gap-3 px-4 py-4 transition hover:bg-coliseu-raised/40 sm:flex-row sm:items-center sm:gap-4 sm:px-5"
                   >
                     <div
-                      className={`min-w-0 flex-1 border-l-[3px] pl-3 ${pendente
-                          ? "border-coliseu-red"
-                          : "border-coliseu-border"
-                        }`}
+                      className="min-w-0 flex-1"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="break-words text-sm font-semibold text-coliseu-text">
@@ -1638,7 +1263,7 @@ export default function PagamentosTab() {
                         </p>
 
                         {a.inadimplente && (
-                          <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-coliseu-red">
+                          <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-coliseu-red-bright">
                             Inadimplente
                           </span>
                         )}
@@ -1652,7 +1277,7 @@ export default function PagamentosTab() {
 
                       <p className="mt-1 text-xs text-coliseu-muted">
                         {a.atrasado > 0 ? (
-                          <span className="font-semibold text-coliseu-red">
+                          <span className="font-semibold text-coliseu-red-bright">
                             Em atraso: {reais(a.atrasado)}
                           </span>
                         ) : parceiro ? (
@@ -1689,7 +1314,7 @@ export default function PagamentosTab() {
 
                           <p
                             className={`mt-0.5 text-xs font-medium ${quitado
-                                ? "text-emerald-700"
+                                ? "text-coliseu-ok"
                                 : "text-coliseu-muted"
                               }`}
                           >
@@ -1705,14 +1330,15 @@ export default function PagamentosTab() {
                         Parceiro
                       </span>
                     ) : (
-                      <button
+                      <Button
                         disabled={ocupado}
                         onClick={() => receber(a)}
-                        className={`${BOTAO_PRIMARIO} w-full shrink-0 sm:w-auto`}
+                        variant="primary"
+                        className="w-full shrink-0 sm:w-auto"
                       >
-                        <Icone nome="plus" className="size-4" />
+                        <Plus className="size-4" />
                         Receber
-                      </button>
+                      </Button>
                     )}
                   </li>
                 );
@@ -1733,19 +1359,19 @@ export default function PagamentosTab() {
                         motivo: null,
                       })
                     }
-                    className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-coliseu-background/50 sm:gap-4 sm:px-5 ${l.estornado ? "opacity-60" : ""
+                    className={`flex w-full items-center gap-3 px-4 py-4 text-left transition hover:bg-coliseu-raised/50 sm:gap-4 sm:px-5 ${l.estornado ? "opacity-60" : ""
                       }`}
                   >
                     <span
                       className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${l.estornado
-                          ? "bg-coliseu-red-light text-coliseu-red"
+                          ? "bg-coliseu-red-light text-coliseu-red-bright"
                           : "bg-coliseu-background text-coliseu-muted"
                         }`}
                     >
                       {l.estornado ? (
-                        <Icone nome="close" />
+                        <X className="size-5" />
                       ) : (
-                        <Icone nome="receipt" />
+                        <ReceiptText className="size-5" />
                       )}
                     </span>
 
@@ -1756,7 +1382,7 @@ export default function PagamentosTab() {
                         </span>
 
                         {l.estornado && (
-                          <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-coliseu-red">
+                          <span className="rounded-md bg-coliseu-red-light px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-coliseu-red-bright">
                             Estornado
                           </span>
                         )}
@@ -1781,10 +1407,7 @@ export default function PagamentosTab() {
                       {reais(l.valor)}
                     </span>
 
-                    <Icone
-                      nome="arrow"
-                      className="hidden size-4 shrink-0 text-coliseu-muted sm:block"
-                    />
+                    <ChevronRight className="hidden size-4 shrink-0 text-coliseu-muted sm:block" />
                   </button>
                 </li>
               ))}
@@ -1809,78 +1432,36 @@ export default function PagamentosTab() {
         </div>
 
         {/* Rodapé e paginação */}
-        <footer className="flex flex-col gap-3 border-t border-coliseu-border bg-coliseu-background/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-xs text-coliseu-muted">
-            {painel.total === 0
-              ? "0 resultados"
-              : `${painel.total} ${emLancamentos
-                ? painel.total === 1
-                  ? "lançamento"
-                  : "lançamentos"
-                : painel.total === 1
-                  ? "aluno"
-                  : "alunos"
-              }`}
-          </span>
-
-          {paginas > 1 && (
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <button
-                aria-label="Página anterior"
-                className="flex size-8 items-center justify-center rounded-lg border border-coliseu-border bg-coliseu-surface text-coliseu-muted transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-30"
-                disabled={
-                  atualizando || consulta.pagina <= 1
-                }
-                onClick={() =>
-                  setConsulta((c) => ({
-                    ...c,
-                    pagina: c.pagina - 1,
-                  }))
-                }
-              >
-                ‹
-              </button>
-
-              <span className="text-xs font-medium tabular-nums text-coliseu-muted">
-                Página {consulta.pagina} de {paginas}
-              </span>
-
-              <button
-                aria-label="Próxima página"
-                className="flex size-8 items-center justify-center rounded-lg border border-coliseu-border bg-coliseu-surface text-coliseu-muted transition hover:bg-coliseu-background disabled:cursor-not-allowed disabled:opacity-30"
-                disabled={
-                  atualizando ||
-                  consulta.pagina >= paginas
-                }
-                onClick={() =>
-                  setConsulta((c) => ({
-                    ...c,
-                    pagina: c.pagina + 1,
-                  }))
-                }
-              >
-                ›
-              </button>
-            </div>
-          )}
-        </footer>
+        <Pagination
+          page={consulta.pagina}
+          totalPages={paginas}
+          onPageChange={(pagina) => setConsulta((c) => ({ ...c, pagina }))}
+          disabled={atualizando}
+          summary={
+            emLancamentos
+              ? plural(painel.total, "lançamento", "lançamentos")
+              : plural(painel.total, "aluno", "alunos")
+          }
+        />
       </div>
 
       {/* Modais */}
       {janela && (
         <Modal
-          aoFechar={fechar}
-          fecharNoFundo={
+          size="lg"
+          onClose={fechar}
+          closeOnBackdrop={
             janela.tipo === "lancamento" &&
             janela.motivo === null
           }
-          titulo={
+          title={
             janela.tipo === "receber"
               ? "Receber pagamento"
               : "Detalhe do pagamento"
           }
         >
-          {janela.tipo === "receber"
+          <div className="min-h-0 overflow-y-auto p-4 sm:p-6">
+            {janela.tipo === "receber"
             ? formularioDePagamento(
               janela.aluno,
               janela.form
@@ -1889,6 +1470,7 @@ export default function PagamentosTab() {
               janela.item,
               janela.motivo
             )}
+          </div>
         </Modal>
       )}
     </section>
